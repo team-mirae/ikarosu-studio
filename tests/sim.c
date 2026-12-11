@@ -123,6 +123,19 @@ int port_stick_raw_get(int *dx, int *dy)
 }
 void port_stick_reset(void) {}
 
+const char *const port_tune_names[PORT_TUNE_N] = {"FS", "M", "DZ", "FINE", "EXP", "KNEE", "WIDTH", "SCROLL", "HOLD"};
+static const uint32_t sim_tune_default[PORT_TUNE_N] = {80, 1200, 40, 100, 1500, 450, 300, 20, 15};
+static uint32_t sim_tune[PORT_TUNE_N] = {80, 1200, 40, 100, 1500, 450, 300, 20, 15};
+void port_stick_tune_get(uint32_t v[PORT_TUNE_N]) { memcpy(v, sim_tune, sizeof sim_tune); }
+int port_stick_tune_set(const uint32_t v[PORT_TUNE_N])
+{
+    if (v[0] < 10 || v[0] > 255)
+        return -1;
+    memcpy(sim_tune, v, sizeof sim_tune);
+    return 0;
+}
+void port_stick_tune_default(void) { memcpy(sim_tune, sim_tune_default, sizeof sim_tune); }
+
 void port_controls(port_controls_t *c)
 {
     *c = (port_controls_t){.pads = 0x0D, .stick = 5, .profile = 2, .accel = 1, .ansi = 0, .natural_scroll = 1,

@@ -56,7 +56,14 @@ typedef struct {
 void port_stick_info(port_stick_t *s); /* reading clears max_m */
 void port_stick_raw(int on);           /* start or stop capturing raw packets */
 int port_stick_raw_get(int *dx, int *dy); /* 1 = one captured packet returned */
-void port_stick_reset(void);           /* re-initialization: drives PA1 and the PS/2 lines */
+void port_stick_reset(void);
+
+/* Pointer tuning (AT+STICKTUNE), RAM only. Values as in firmware/keyboard/pointer.h. */
+#define PORT_TUNE_N 9
+extern const char *const port_tune_names[PORT_TUNE_N]; /* FS M DZ FINE EXP KNEE WIDTH SCROLL HOLD */
+void port_stick_tune_get(uint32_t v[PORT_TUNE_N]);
+int port_stick_tune_set(const uint32_t v[PORT_TUNE_N]); /* 0 = applied; -1 = out of range, nothing changed */
+void port_stick_tune_default(void);           /* re-initialization: drives PA1 and the PS/2 lines */
 
 /* Read-only GPIO state for AT+GPIO (keyboard firmware only): ports A, B, C, and the last raw matrix scan. */
 typedef struct {

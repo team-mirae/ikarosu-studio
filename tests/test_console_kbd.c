@@ -48,6 +48,14 @@ int main(void)
         CHECK_STR(sim_lines[2], "OK");
     }
     expect1("AT+STICKRESET\r", "OK", NULL);
+    expect1("AT+STICKTUNE\r", "+STICKTUNE: FS=80 M=1200 DZ=40 FINE=100 EXP=1500 KNEE=450 WIDTH=300 SCROLL=20 HOLD=15", "OK");
+    expect1("AT+STICKTUNE=knee,500\r",
+            "+STICKTUNE: FS=80 M=1200 DZ=40 FINE=100 EXP=1500 KNEE=500 WIDTH=300 SCROLL=20 HOLD=15", "OK");
+    expect1("AT+STICKTUNE=FS,5\r", "ERROR: out of range", NULL);
+    expect1("AT+STICKTUNE=SPEED,5\r",
+            "ERROR: usage: AT+STICKTUNE[=<FS|M|DZ|FINE|EXP|KNEE|WIDTH|SCROLL|HOLD>,<n>|=DEFAULT]", NULL);
+    expect1("AT+STICKTUNE=DEFAULT\r",
+            "+STICKTUNE: FS=80 M=1200 DZ=40 FINE=100 EXP=1500 KNEE=450 WIDTH=300 SCROLL=20 HOLD=15", "OK");
     sim_clear_output();
     sim_type("AT+GPIO\r");
     CHECK_EQ_U(sim_nlines, 5);

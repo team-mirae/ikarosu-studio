@@ -597,6 +597,46 @@ static void cmd_stickreset(const cmd_t *c, unsigned argc, char **argv)
     ok();
 }
 
+/* AT+STICKTUNE[=<name>,<value> | =DEFAULT]: show or change one pointer-curve parameter (RAM only). */
+static void cmd_sticktune(const cmd_t *c, unsigned argc, char **argv)
+{
+    uint32_t v[PORT_TUNE_N];
+    if (argc == 1) {
+        if (!eq_nocase(argv[0], "DEFAULT")) {
+            usage(c);
+            return;
+        }
+        port_stick_tune_default();
+    } else if (argc == 2) {
+        port_stick_tune_get(v);
+        unsigned i = 0;
+        while (i < PORT_TUNE_N && !eq_nocase(argv[0], port_tune_names[i]))
+            i++;
+        uint32_t x;
+        if (i == PORT_TUNE_N || parse_dec(argv[1], &x)) {
+            usage(c);
+            return;
+        }
+        v[i] = x;
+        if (port_stick_tune_set(v)) {
+            error("out of range");
+            return;
+        }
+    }
+    port_stick_tune_get(v);
+    ik_line l;
+    lb_reset(&l);
+    lb_str(&l, "+STICKTUNE:");
+    for (unsigned i = 0; i < PORT_TUNE_N; i++) {
+        lb_char(&l, ' ');
+        lb_str(&l, port_tune_names[i]);
+        lb_char(&l, '=');
+        lb_dec(&l, v[i]);
+    }
+    put(&l, OUT_TIMEOUT_MS);
+    ok();
+}
+
 /* AT+CONTROLS (controls.md "Console"): read-only here; the setting commands come with their drivers. */
 static void cmd_controls(const cmd_t *c, unsigned argc, char **argv)
 {
@@ -757,6 +797,8 @@ static const cmd_t commands[] = {
     {"STICKINFO", "AT+STICKINFO", "pointing-stick state and statistics (clears max_m)", cmd_stickinfo, 0, 0},
     {"STICKRAW", "AT+STICKRAW=<ms>", "print each stick packet (dx,dy) for 1-10000 ms", cmd_stickraw, 1, 1},
     {"STICKRESET", "AT+STICKRESET", "power-cycle and re-initialize the stick", cmd_stickreset, 0, 0},
+    {"STICKTUNE", "AT+STICKTUNE[=<FS|M|DZ|FINE|EXP|KNEE|WIDTH|SCROLL|HOLD>,<n>|=DEFAULT]",
+     "show or set a pointer-curve parameter (RAM only)", cmd_sticktune, 0, 2},
 #endif
 #if IK_CONSOLE_BUS || IK_CONSOLE_EEREAD
     {"I2CLEASE", "AT+I2CLEASE=<ms>", "lease the pad bus for ms (decimal); 0 releases", cmd_lease, 1, 1},

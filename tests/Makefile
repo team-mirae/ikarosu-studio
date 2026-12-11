@@ -42,10 +42,10 @@ $(B)/test_crypto: test_crypto.c $(FW)/tide/crypto.c $(HDRS) | $(B)
 $(B)/tide_cli: tide_cli.c $(FW)/tide/tide.c $(FW)/tide/crypto.c $(HDRS) | $(B)
 	$(CC) $(CFLAGS) -o $@ $(filter %.c,$^)
 
-$(B)/test_pointer: test_pointer.c $(FW)/keyboard/pointer.c $(HDRS) $(FW)/keyboard/curve_table.h | $(B)
+$(B)/test_pointer: test_pointer.c $(FW)/keyboard/pointer.c $(HDRS) | $(B)
 	$(CC) $(CFLAGS) -o $@ $(filter %.c,$^) -lm
 
-$(B)/test_stick: test_stick.c $(FW)/keyboard/stick.c $(FW)/keyboard/pointer.c $(HDRS) $(FW)/keyboard/curve_table.h | $(B)
+$(B)/test_stick: test_stick.c $(FW)/keyboard/stick.c $(FW)/keyboard/pointer.c $(HDRS) | $(B)
 	$(CC) $(CFLAGS) -o $@ $(filter %.c,$^)
 
 run-tide: $(B)/tide_cli tide_harness.py

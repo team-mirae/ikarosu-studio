@@ -233,14 +233,13 @@ void ik_ee_wp_low(int low)
 }
 static ik_keys keys;
 
-/* Pointing stick (stick.md) and pointer motion (controls.md). Full scale 45 counts/report and M = 1,200 counts/s are
- * the spec's starting values; the scroll factor is stock's 1/50 instead of controls.md's 0.4 (DECISIONS.md
- * D-STICK-SCROLL). */
+/* Pointing stick (stick.md) and pointer motion (controls.md). Curve and its starting values: DECISIONS.md D-CURVE;
+ * tunable live with AT+STICKTUNE (RAM only). */
 void ps2_init(void);
 static ik_stick stick;
 static ik_pointer pointer;
 static bool stick_started;
-static const ik_pointer_params pointer_params = {45, 1200, 1, 50, 15};
+static const ik_pointer_params pointer_params = IK_POINTER_DEFAULTS;
 
 static ik_pointer_cfg pointer_cfg(void)
 {
@@ -724,6 +723,28 @@ int port_stick_raw_get(int *dx, int *dy)
 }
 
 void port_stick_reset(void) { ik_stick_reinit(&stick, platform_now_ms()); }
+
+const char *const port_tune_names[PORT_TUNE_N] = {"FS", "M", "DZ", "FINE", "EXP", "KNEE", "WIDTH", "SCROLL", "HOLD"};
+
+void port_stick_tune_get(uint32_t v[PORT_TUNE_N])
+{
+    const ik_pointer_params *p = &pointer.p;
+    const uint32_t x[PORT_TUNE_N] = {(uint32_t)p->full_scale, (uint32_t)p->top_speed, p->dz, p->fine, p->fine_exp,
+                                     p->knee, p->width, p->scroll, p->hold_ms};
+    memcpy(v, x, sizeof x);
+}
+
+int port_stick_tune_set(const uint32_t v[PORT_TUNE_N])
+{
+    for (unsigned i = 0; i < PORT_TUNE_N; i++)
+        if (v[i] > 65535u)
+            return -1;
+    const ik_pointer_params p = {(int32_t)v[0], (int32_t)v[1], (uint16_t)v[2], (uint16_t)v[3], (uint16_t)v[4],
+                                 (uint16_t)v[5], (uint16_t)v[6], (uint16_t)v[7], (uint16_t)v[8]};
+    return ik_pointer_set_params(&pointer, &p);
+}
+
+void port_stick_tune_default(void) { (void)ik_pointer_set_params(&pointer, &pointer_params); }
 
 /* AT+STORE (console.md) */
 void port_store(port_store_t *o)

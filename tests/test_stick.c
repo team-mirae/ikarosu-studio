@@ -181,20 +181,20 @@ int main(void)
     run_until(now + 1100);
     CHECK(S.state == STICK_ABSENT && !powered);
 
-    /* vector 21: one m = 45 packet, then silence: 1,200 counts/s for 15 ms = 18 counts, then none */
+    /* vector 21 (on the plateau): one full-push packet, then silence: 1,200 counts/s for 15 ms = 18 counts */
     ik_pointer pt;
-    const ik_pointer_params P = {45, 1200, 1, 50, 15};
+    const ik_pointer_params P = IK_POINTER_DEFAULTS;
     ik_pointer_init(&pt, &P);
     ik_pointer_cfg c = {5, true, false, false, false};
     ik_pointer_out o;
     long sum = 0;
-    ik_pointer_input(&pt, &c, 27, -36, 5000);
+    ik_pointer_input(&pt, &c, 48, -64, 5000);
     for (uint64_t t = 5001; t < 5100; t++) {
         ik_pointer_tick(&pt, &c, t, &o);
         sum += (long)o.x * o.x + (long)o.y * o.y > 0 ? 1 : 0;
     }
     ik_pointer_stop(&pt);
-    ik_pointer_input(&pt, &c, 0, 45, 6000);
+    ik_pointer_input(&pt, &c, 0, 80, 6000);
     long ys = 0;
     for (uint64_t t = 6001; t < 6100; t++) {
         ik_pointer_tick(&pt, &c, t, &o);
