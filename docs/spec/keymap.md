@@ -49,6 +49,10 @@ Command (`0x00E3`), 英数, Space, かな, カタカナ (PC katakana, `0x0088`),
 This differs from both stock blocks: stock's block 1 has ◇ = GUI and Alt = Alt (Windows), and HHKB's own Mac mode
 is not the model. Layer 1 has the same modifiers in the same places.
 
+**One default, no modes or presets** `(decided 2026-12-11, user)`: the firmware has exactly one built-in keymap,
+the one below. There is no Windows/Mac mode, no mode switch and no set of preset keymaps to choose from. Anyone who
+wants a different layout remaps keys (Vial, or the ikarosu-studio CLI or app, later).
+
 Layer 0 (base). Fn = `MO(1)` at (4,0) and right Fn = `MO(1)` at (4,10); thumbs: left = mouse button 1 (`0x00D1`),
 middle = `MO(2)` (Scroll), right = mouse button 2 (`0x00D2`), the same on every layer; pad positions as stock (↑↓ (5,11)/(5,12), ←→ (6,11)/(6,12), wheel ←→ (7,3)/(7,4), wheel ↑↓
 (7,11)/(7,12)):
@@ -118,6 +122,10 @@ EEPROM is not changed.
 The keymap lives where stock keeps it: **settings block 1 of the EEPROM, in stock numbering**
 ([eeprom.md](eeprom.md)), so stock and our firmware share one keymap.
 
+- `(open)` **Conflict with "one default":** on a unit that has only ever run stock, block 1 holds stock's own
+  (Windows-arrangement) keymap, so loading it would replace our default on the first start. The storage rule needs
+  a way to tell "the user's keymap" from "stock's factory keymap" before the firmware loads from the EEPROM. Until
+  then the firmware uses the built-in default and does not load.
 - **Load at start-up:** read block 1's keymap (`+0x36`, 4 × 240 bytes), translate stock → ours entry by entry.
   If block 1's first two bytes are not `e9 fe` (the only validity mark we know, `(likely)`), use the default
   keymap and do not write.

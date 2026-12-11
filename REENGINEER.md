@@ -75,6 +75,9 @@ marked unverified still need hardware runs.
   serial console), SW6 at start-up enters PFU's updater. SW3–SW5 unused.
 - 2026-12-11, USB identity: `1209:494B` for the diagnostic image, `1209:494C` for the keyboard firmware (pid.codes
   VID `0x1209`; to be requested there). Never PFU's `04fe:*`.
+- 2026-12-11, keymap: one built-in default, the Mac-mode bottom row of keymap.md (Fn, 半角/全角, Option, Command,
+  英数, Space, かな, カタカナ, Option, Fn, arrows). No modes and no preset keymaps; other layouts are made by
+  remapping (Vial, or the ikarosu-studio CLI or app, later).
 
 ## Open decisions for the user
 
