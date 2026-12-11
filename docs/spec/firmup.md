@@ -16,7 +16,7 @@ is a dry run that prints the plan; writing needs an explicit `--execute`-style f
 | Stock application | `04fe:0015` on our unit `(JIS)`; `04fe:0016` on the US A2 `(US)` | vendor HID, usage page `0xFF60` (usage `0x61`) | 32-byte input and output, no report ID |
 | PFU updater | `04fe:0015` `(JIS, US)` | vendor HID, usage page `0xFF00` (usage `0x01`); the only interface | 64-byte input and output, no report ID |
 | Our diagnostic image | `1209:494B` ([console.md](console.md)) | CDC-ACM serial | — |
-| Our keyboard firmware (later) | `1209:494C` | defined by its own spec | — |
+| Our keyboard firmware (later) | `1209:494C` | vendor HID, usage page `0xFF60` (Vial, [vial.md](vial.md)) | 32-byte input and output, no report ID |
 | ST ROM DFU | `0483:df11` | — | never touched by the flasher |
 
 - **Match by VID `0x04FE` and usage page, never by PID**: the application and the updater share `04fe:0015` on our
@@ -30,6 +30,7 @@ is a dry run that prints the plan; writing needs an explicit `--execute`-style f
 | updater already up (`0xFF00` present) | none | flash |
 | stock application (`0xFF60` present) | send output report `0B 02` followed by 30 zero bytes (32 bytes) on the `0xFF60` interface; no reply comes | wait up to 15 s for `0xFF00` |
 | our image (CDC console) | send `AT+BOOT`, expect `OK` | wait up to 15 s for `0xFF00` |
+| our keyboard firmware (`1209:494C`) | ask the user to hold A S D F (Vial unlock), then `0B 02` as for stock | wait up to 15 s for `0xFF00` |
 | none of these | stop: "keyboard not found" | — |
 
 - Stock may spend a few seconds talking to the gesture pads before it resets `(stock)`, so the wait is 15 s.

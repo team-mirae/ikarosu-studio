@@ -56,10 +56,24 @@ console with chip info, flash dump, I²C scan and EEPROM read. No keyboard funct
 | [pins.md](pins.md) | every known pin, its role, confidence, and what milestone 1 may do with it | written 2026-12-11 |
 | [firmup.md](firmup.md) | host side: finding the keyboard, entering the updater, the `F7`/`F6` protocol, the container | written 2026-12-11 |
 
-Later specs (keyboard features): matrix scan, keymap and layers, USB HID, Bluetooth link, pointing stick, gesture
-pads, LEDs, battery and power button.
+## Keyboard features
+
+| Spec | Covers | Status |
+|---|---|---|
+| [matrix.md](matrix.md) | matrix positions of every key, DIP switches, virtual pad positions, scanning, debounce | written 2026-12-11 |
+| [keymap.md](keymap.md) | 4 layers × 8 × 15, Vial numbering, default keymap, stock translation, storage (open) | written 2026-12-11 |
+| [controls.md](controls.md) | custom keycodes: output, Bluetooth, pads on/off, stick sensitivity (10 levels), pointer acceleration | written 2026-12-11 |
+| [vial.md](vial.md), [vial.json](vial.json) | Vial definition and protocol for the keyboard firmware | written 2026-12-11 |
+
+Still to write: USB HID, Bluetooth link, pointing stick, gesture pads, LEDs, battery and power button, key
+processing.
 
 ## Open decisions for the user
+
+- **Keymap and settings storage** ([keymap.md](keymap.md#storage)): our own EEPROM area, stock's blocks, or
+  internal flash.
+- **DIP switches** ([matrix.md](matrix.md#dip-switches)): what each of the six does; nothing until decided.
+- **Default layer 2** ([keymap.md](keymap.md)): where our controls sit is a proposal.
 
 - **Esc held at reset enters the updater** ([failsafe.md](failsafe.md)). Proposed for every image from milestone 1
   on; the reference prober has no key escape. Say if you want a different key, or none in the diagnostic image.

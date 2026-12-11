@@ -1,0 +1,114 @@
+# Hardware controls
+
+## Purpose
+
+The keyboard's own settings that keys change at run time: output selection, Bluetooth pairing, battery display,
+gesture pads on and off, pointing-stick sensitivity and pointer acceleration. Each control is a custom keycode
+([vial.md](vial.md)); the console offers the same controls for testing. The devices themselves (pad driver, stick
+driver, Bluetooth link, LEDs) have their own specs; this file fixes what the controls do to them.
+
+## Custom keycodes
+
+Vial's keyboard range, `0x7E00` + index, in the order of `customKeycodes` in [vial.json](vial.json). The index is
+part of the stored keymap, so it MUST NOT change once released; new controls go at the end.
+
+| Index | Code | Name | Action |
+|---|---|---|---|
+| 0 | `7E00` | Output USB | send keys over USB |
+| 1–4 | `7E01`–`7E04` | BT 1–4 | send keys over Bluetooth profile 1–4 |
+| 5–8 | `7E05`–`7E08` | Pair 1–4 | pair Bluetooth profile 1–4 |
+| 9 | `7E09` | Battery | show the battery level on the status LEDs |
+| 10–12 | `7E0A`–`7E0C` | Pads on / off / toggle | all four gesture pads |
+| 13–15 | `7E0D`–`7E0F` | SL pad on / off / toggle | Side Left |
+| 16–18 | `7E10`–`7E12` | FL pad on / off / toggle | Front Left |
+| 19–21 | `7E13`–`7E15` | FR pad on / off / toggle | Front Right |
+| 22–24 | `7E16`–`7E18` | SR pad on / off / toggle | Side Right |
+| 25 | `7E19` | Stick faster | sensitivity one level up |
+| 26 | `7E1A` | Stick slower | sensitivity one level down |
+| 27–36 | `7E1B`–`7E24` | Stick 1–10 | sensitivity level 1–10 |
+| 37–39 | `7E25`–`7E27` | Accel on / off / toggle | pointer acceleration |
+
+Every control acts on key **press** and does nothing on release or auto-repeat. An unknown custom code does nothing.
+
+## Output and Bluetooth (0–9)
+
+Explicit only `(decided)`: the output changes on these keys and on nothing else. Unplugging USB does not fall back
+to Bluetooth; plugging it in does not switch to USB. Selecting an output releases every key held on the old one
+first. Pairing, profile storage and the battery display are specified with the Bluetooth link and LEDs; until those
+specs exist these keys do nothing.
+
+## Gesture pads (10–24)
+
+- Each pad has an enabled flag. Default: all four enabled.
+- **On / off / toggle** set, clear or invert the flag of that pad; the "all pads" keys apply the same to all four
+  (toggle inverts each pad's own flag).
+- **Off means ignored, not powered down:** the firmware drops the pad's gestures and no longer presses its virtual
+  keys ([matrix.md](matrix.md#virtual-positions)). It sends nothing to the pad, so no pad register changes and the
+  bus rules of [i2c.md](i2c.md) stay as they are. A virtual key held by that pad at the moment it is turned off is
+  released at once.
+- Turning a pad on takes effect with its next gesture.
+
+## Pointing-stick sensitivity (25–36)
+
+- Ten levels, 1–10; default 5.
+- Level `L` multiplies the stick's output speed by `m(L) = 2^((L − 5) / 2)`:
+
+| Level | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Multiplier | 0.25 | 0.354 | 0.5 | 0.707 | 1 | 1.414 | 2 | 2.828 | 4 | 5.657 |
+
+- **Faster / slower** move one level and stop at 10 and 1 (no wrap). **Stick N** sets level N.
+- The multiplier applies with acceleration on and off.
+
+## Pointer acceleration (37–39)
+
+On by default. Model taken from mousemaster (team-mirae/mousemaster, a TrackPoint-style driver; CC0).
+
+The stick driver turns each stick report into a **deflection** `r` (0–1): the report's movement magnitude divided by
+the stick's full-scale value, capped at 1. Full scale is calibrated per stick in the stick spec `(open)`. Direction
+is the report's direction. The firmware then produces cursor speed `v(r)` in counts per second and emits counts at
+1 kHz (or every USB/Bluetooth report interval), carrying the fractional remainder from tick to tick so slow motion
+is never lost.
+
+- **Acceleration off:** `v(r) = m(L) × V_lin × r`. Linear: twice the push, twice the speed.
+- **Acceleration on:** with `t` = dead zone, `s` = saturation:
+  - `r ≤ t`: `v = 0`, and the remainder is cleared.
+  - otherwise `fine(r) = F × ((r − t) / (1 − t))^a`, `k = min(1, (r − t) / (s − t))`,
+    `boost = max(0, M − fine(s)) × k^b`, `v = m(L) × min(M, fine(r) + boost)`.
+  - The curve starts at 0 at the dead-zone edge (no jump), stays fine and slow for light pushes, and reaches top
+    speed `M` at deflection `s`, held beyond it.
+
+| Parameter | Value | mousemaster default |
+|---|---|---|
+| dead zone `t` | 0.06 | 0.06 |
+| fine speed `F` | `M` / 4 | 2,000 of 8,000 |
+| fine exponent `a` | 2.2 | 2.2 |
+| saturation `s` | 0.75 | 0.75 |
+| boost exponent `b` | 5 | 5 |
+| top speed `M` | tuned on hardware, counts/s at level 5 `(open)` | 8,000 points/s |
+| linear gain `V_lin` | chosen so that both modes give the same speed at `r` = 0.5 `(decided)` | — |
+
+Scrolling through the stick (a later spec) uses the same curve scaled by 0.4.
+
+## Persistence
+
+The pad flags, the sensitivity level and the acceleration flag survive power cycles, stored with the keymap
+([keymap.md](keymap.md#storage), open decision). A changed setting is saved no sooner than 2 s after the last change,
+so stepping through levels costs one write. Until storage is decided they reset to the defaults at every start.
+
+## Console (testing)
+
+`AT+PAD=<pad>,<ON|OFF|TOGGLE>` (`pad` = `ALL`, `SL`, `FL`, `FR`, `SR`), `AT+STICK=<1..10|UP|DOWN>`,
+`AT+ACCEL=<ON|OFF|TOGGLE>`, and `AT+CONTROLS` → `+CONTROLS: pads=<SL><FL><FR><SR as 0/1> stick=<L> accel=<0|1>`.
+Each acts exactly like the key.
+
+## Test vectors
+
+1. Defaults: `+CONTROLS: pads=1111 stick=5 accel=1`.
+2. `Stick slower` × 6 from level 5 → level 1 (stops); `Stick faster` × 12 → level 10.
+3. From `1111`: `FL pad toggle` → `1011`; `Pads toggle` → `0100`; `Pads on` → `1111`.
+4. Acceleration on, level 5, `M` = 8,000 (`F` = 2,000): `v(0.06)` = 0; `v(0.1)` ≈ 1.9; `v(0.3)` ≈ 134.8
+   (fine ≈ 99.2); `v(0.5)` ≈ 1,113.2 (fine ≈ 376.5); `v(0.75)` = `v(1.0)` = 8,000. Level 7 doubles each value;
+   level 1 quarters it.
+5. Acceleration off, same `M`: `V_lin` ≈ 2,226.4, so `v(0.5)` ≈ 1,113.2 in both modes at every level.
+6. Remainder: at `v` = 300 counts/s and 1 kHz ticks, 1 s of motion emits exactly 300 counts.

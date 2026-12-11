@@ -1,0 +1,128 @@
+# Keymap and layers
+
+## Purpose
+
+What each matrix position ([matrix.md](matrix.md)) does: four layers of 16-bit keycodes, the default keymap, how
+the stock keymap maps onto ours, and where the keymap lives. Vial reads and edits it ([vial.md](vial.md)).
+
+## Shape
+
+- 4 layers × 8 rows × 15 columns = 120 entries per layer, the same shape as stock's keymap in the EEPROM
+  ([eeprom.md](eeprom.md)). Layer 0 is the base; higher layers are reached through layer keys.
+- Entries are 16-bit keycodes in **Vial/VIA numbering** (QMK's numbering since 2022, the one Vial speaks) `(decided)`.
+  Codes the firmware does not implement do nothing.
+- Every position has an entry, including phantom, unused and DIP-switch positions; only key and virtual positions
+  ever act.
+- Layer behaviour (momentary layer keys, transparency, which layer a held key's release uses) follows QMK semantics
+  and is detailed in the key-processing spec (later). The default keymap uses: `0x0001` transparent, `0x0000` no
+  key, basic HID usages, `0x52 2n` momentary layer `n`, `0x0329` (Ctrl+Shift+Esc), `0x0450`/`0x044F` (Alt+←/→),
+  consumer and system codes `0x00A5`–`0x00B0`, mouse codes `0x00D1`–`0x00DC`, and our custom codes `0x7E00`–
+  `0x7E27` ([controls.md](controls.md)).
+
+## Stock numbering → ours
+
+Stock stores QMK codes of an older generation, big-endian. Translation, used to derive the default keymap and to
+import a stock keymap:
+
+| Stock | Ours |
+|---|---|
+| `0x0000`–`0x00EF` (none, transparent, basic, consumer, system) | same value |
+| `0x00F0`–`0x00F8` (mouse move, buttons 1–5) | `0x00CD`–`0x00D5` |
+| `0x00F9`–`0x00FC` (wheel up, down, left, right) | `0x00D9`–`0x00DC` |
+| `0x0100`–`0x1FFF` (key with modifiers) | same value |
+| `0x510n` (momentary layer `n`) | `0x522n` |
+| `0x5F00`–`0x5FFF` (PFU's own codes: Bluetooth, profiles, pads; meanings unknown) | no equivalent; our layer 2 puts our controls at those positions |
+| anything else | `0x0000` |
+
+## Default keymap
+
+Layers 0, 1 and 3 are stock's first settings block (Windows layout) translated; layer 2 keeps stock's
+non-PFU entries and puts our controls where stock had its own codes `(decided, proposal)`. Hex, row by row,
+columns 0–14.
+
+Layer 0 (base). Fn = `MO(1)` at (4,0), right Fn = `MO(3)` at (4,10), middle thumb = `MO(2)`; left and right thumb =
+mouse buttons 1 and 3; pad positions as stock (↑↓ (5,11)/(5,12), ←→ (6,11)/(6,12), wheel ←→ (7,3)/(7,4), wheel ↑↓
+(7,11)/(7,12)):
+
+```
+r0  0029 001e 001f 0020 0021 0022 0023 0024 0025 0026 0027 002d 002e 004c 002a
+r1  002b 0014 001a 0008 0015 0017 001c 0018 000c 0012 0013 002f 0030 0000 0089
+r2  00e0 0004 0016 0007 0009 000a 000b 000d 000e 000f 0033 0034 0032 0000 0028
+r3  00e1 001d 001b 0006 0019 0005 0011 0010 0036 0037 0038 0087 0052 00e5 0000
+r4  5221 0035 00e3 00e2 0091 002c 0090 0088 0000 00e6 5223 0050 0051 004f 0000
+r5  0000 0000 0000 0000 00d1 5222 00d3 0000 0000 0000 0000 0052 0051 0000 0000
+r6  0000 0000 0000 0000 0000 0000 0000 0000 0000 0000 0000 0050 004f 0000 0000
+r7  0000 0000 0000 00db 00dc 0000 0000 0000 0000 0000 0000 00d9 00da 0000 0000
+```
+
+Layer 1 (Fn): F-keys, BS ↔ Delete swapped, navigation on the right, volume and eject on A–F, system power at Esc:
+
+```
+r0  00a5 003a 003b 003c 003d 003e 003f 0040 0041 0042 0043 0044 0045 002a 004c
+r1  0039 0001 0001 0001 0001 0001 0001 0001 0046 0047 0048 0052 0001 0001 0049
+r2  0001 00aa 00a9 00a8 00b0 0001 0055 0054 004a 004b 0050 004f 0001 0001 0058
+r3  0001 0001 0001 0001 0001 0001 0057 0056 004d 004e 0051 0001 00e5 0001 0001
+r4  0001 0035 00e3 00e2 0091 0001 0090 0088 0001 00e6 0000 004c 00e7 00e4 0001
+r5  0000 0000 0000 0000 00d1 5222 00d3 0000 0000 0000 0000 0052 0051 0000 0000
+r6  0000 0000 0000 0000 0000 0000 0000 0000 0000 0000 0000 0050 004f 0000 0000
+r7  0000 0000 0000 00db 00dc 0000 0000 0000 0000 0000 0000 00d9 00da 0000 0000
+```
+
+Layer 2 (middle thumb): BT 1–4 on 1–4, USB on 5, Pair 1–4 on 6–9, Battery on 0; pad toggles Side Left, Front
+Left, Front Right, Side Right on A S D F; stick slower / faster on Z / X, acceleration toggle on C, all pads toggle
+on V; Ctrl+Shift+Esc on Esc, Alt+← / Alt+→ on 英数 / かな, mouse button 2 on Space, Home / PgUp / PgDn / End on the
+arrows; stock's 無変換 / 変換 / 半全 on B / N / M:
+
+```
+r0  0329 7e01 7e02 7e03 7e04 7e00 7e05 7e06 7e07 7e08 7e09 0001 0001 0001 0001
+r1  0001 0001 0001 0001 0001 0001 0001 0001 0001 0001 0001 0001 0001 0001 0001
+r2  0001 7e0f 7e12 7e15 7e18 000a 0001 0001 0001 0001 0001 0001 0001 0001 0001
+r3  0001 7e1a 7e19 7e27 7e0c 008b 008a 0035 0001 0001 0001 0001 004b 0001 0001
+r4  0001 0035 00e3 00e2 0450 00d2 044f 0088 0001 0001 0001 004a 004e 004d 0001
+r5  0000 0000 0000 0000 00d1 5222 00d3 0000 0000 0000 0000 0052 0051 0000 0000
+r6  0000 0000 0000 0000 0000 0000 0000 0000 0000 0000 0000 0050 004f 0000 0000
+r7  0000 0000 0000 00db 00dc 0000 0000 0000 0000 0000 0000 00d9 00da 0000 0000
+```
+
+Layer 3 (right Fn): like layer 1, with PgUp / Home / PgDn / End on the arrows:
+
+```
+r0  00a5 003a 003b 003c 003d 003e 003f 0040 0041 0042 0043 0044 0045 0001 004c
+r1  0039 0001 0001 0001 0001 0001 0001 0001 0046 0047 0048 0052 0001 0001 0049
+r2  0001 00aa 00a9 00a8 00b0 0001 0055 0054 004a 004e 0050 004f 0001 0001 0058
+r3  0001 0001 0001 0001 0001 0001 0057 0056 004d 004e 0051 0001 004b 0001 0001
+r4  0001 0035 00e3 00e2 008b 0001 008a 0088 0001 0001 0000 004a 004e 004d 0001
+r5  0000 0000 0000 0000 00d1 5222 00d3 0000 0000 0000 0000 0052 0051 0000 0000
+r6  0000 0000 0000 0000 0000 0000 0000 0000 0000 0000 0000 0050 004f 0000 0000
+r7  0000 0000 0000 00db 00dc 0000 0000 0000 0000 0000 0000 00d9 00da 0000 0000
+```
+
+Stock's other three settings blocks (a Mac-style block with ◇ and Alt swapped, and two more) are not defaults;
+the import below can take any of them.
+
+## Import from stock
+
+On request (console `AT+KEYMAPIMPORT=<block 1–4>`, later), read that block's keymap from the EEPROM
+([eeprom.md](eeprom.md)), translate it with the table above, and replace our keymap with it. Reading only: the
+EEPROM is not changed.
+
+## Storage `(open decision)`
+
+Where our keymap and the control settings ([controls.md](controls.md)) are kept is not decided. Options:
+
+1. **Our own area in the EEPROM**, in `0x3C00`–`0x7F57`, which reads all zero on our unit. Survives a return to
+   stock; but whether stock uses that area is unknown, and every write needs the user's OK and a fresh dump until
+   writing is specified.
+2. **Stock's own blocks, in stock numbering**, so stock and our firmware share one keymap. Needs a two-way
+   translation (our controls have no stock code) and touches data stock relies on.
+3. **Internal flash**, a page above our image (below `0x08040000`). Leaves the EEPROM alone; lost when stock is
+   reinstalled over a larger image.
+
+Until decided, the keymap starts from the default at every start and Vial edits last until power-off.
+
+## Test vectors
+
+1. Default layer 0, (0,0) → `0x0029` (Esc); (4,0) → `0x5221`; (5,5) → `0x5222`; (7,11) → `0x00D9`.
+2. Translation: stock `0x5103` → `0x5223`; `0x00F4` → `0x00D1`; `0x00FB` → `0x00DB`; `0x0450` → `0x0450`;
+   `0x5FA4` → `0x0000`.
+3. With layer 2 held (middle thumb), A → `0x7E0F` (Side Left pad toggle).
