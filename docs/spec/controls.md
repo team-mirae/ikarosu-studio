@@ -82,30 +82,32 @@ fractional remainder from tick to tick so slow motion is never lost.
   - `v = m(L) × M × (fine × x^exp × (1 − S) + S)`.
   - Below the rise, speed is a small fraction (`fine`) of `M` that grows gently with the push. Across
     `knee ± width / 2` it climbs smoothly to `M` and stays there. The curve is continuous and never decreases.
-- **Acceleration off:** `v(r) = m(L) × V_lin × r`, linear, with `V_lin` chosen so both modes give the same speed at
-  `r` = 0.5 `(decided)`.
+- **Acceleration off** `(decided 2026-12-11, user)`: the first build's curve, fixed (not tunable): mousemaster's,
+  with full scale 45, `M` = 1,200, dead zone 0.06, `fine = 0.25 × x^2.2`, saturation 0.75 and boost
+  `(1 − fine(0.75)) × k^5`, `k = min(1, (r − 0.06) / 0.69)`; scroll = 0.02 × the pointer speed.
 
-| Parameter | Starting value | Console name |
+| Parameter | Saved value (user, 2026-12-11) | Console name |
 |---|---|---|
-| full scale | 80 counts per report (the JIS unit's hardest push measured 84; stick.md) | `FS` |
-| top speed `M` | 1,200 counts/s at level 5 | `M` |
-| dead zone `t` | 0.04 | `DZ` (per mille) |
+| full scale | 80 counts per report (the JIS unit's hard pushes reach 84–113; stick.md) | `FS` |
+| top speed `M` | 1,680 counts/s at level 5 | `M` |
+| dead zone `t` | 0.06 | `DZ` (per mille) |
 | slow-region scale `fine` | 0.10 of `M` | `FINE` (per mille) |
-| slow-region exponent `exp` | 1.5 | `EXP` (×1000) |
-| centre of the rise `knee` | 0.45 | `KNEE` (per mille) |
-| width of the rise | 0.30 (rise from 0.30 to 0.60) | `WIDTH` (per mille) |
+| slow-region exponent `exp` | 1.3 | `EXP` (×1000) |
+| centre of the rise `knee` | 0.70 | `KNEE` (per mille) |
+| width of the rise | 0.36 (rise from 0.52 to 0.88) | `WIDTH` (per mille) |
 
-All of them are tuned live on hardware with `AT+STICKTUNE` (RAM only); the chosen values become the defaults.
+All of them are tuned live on hardware with `AT+STICKTUNE` (RAM only); chosen values become the built-in defaults.
 
 ## Scroll layer
 
 While layer 2 is active (by default: the middle thumb button held, `MO(2)`), the stick scrolls instead of moving
 the pointer `(decided)`:
 
-- Same deflection, curve, acceleration setting and sensitivity level as the pointer, scaled by 0.02 (stock's
-  ratio, one wheel step per 50 pointer counts: about 24 steps/s on the plateau at level 5), emitted as wheel
-  (vertical) and horizontal-wheel counts with the same remainder carrying `(decided 2026-12-11, user: feels right
-  on a 13-inch MacBook Air at 1710 × 1112 points)`. Console name `SCROLL` (per mille).
+- Same deflection, sensitivity level and remainder carrying as the pointer, emitted as wheel (vertical) and
+  horizontal-wheel counts. With acceleration on, the Scroll layer has **its own curve of the same shape**
+  `(decided 2026-12-11, user)`, in notches/s: dead zone 0.06 (`SDZ`), `fine` 0.25 (`SFINE`), `exp` 1.0 (`SEXP`),
+  `knee` 0.60 (`SKNEE`), width 0.50 (`SWIDTH`), plateau 24 notches/s (`SM`): about 1, 3, 13 and 24 notches/s at
+  `m` = 20, 32, 48 and 64. With acceleration off: 0.02 × the pointer speed (the first build).
 - Push away from you = scroll up (positive wheel); push right = scroll right. The host's natural-scrolling setting
   applies on top.
 - Entering or leaving the layer clears the remainder, so no stray step carries over. Pointer motion and scrolling
@@ -178,10 +180,10 @@ Each acts exactly like the key.
    After `Profile 2`: `profile=2 ... natural_scroll=1 natural_pointing=1`.
 2. `Stick slower` × 6 from level 5 → level 1 (stops); `Stick faster` × 12 → level 10.
 3. From `1111`: `FL pad toggle` → `1011`; `Pads toggle` → `0100`; `Pads on` → `1111`.
-4. Acceleration on, level 5, starting values: `v` = 0 at `m` ≤ 3.2; below 15 counts/s at `m` = 16; below 30 at `m`
-   = 24; between 550 and 700 at `m` = 36 (middle of the rise); 1,200 at `m` ≥ 48. Level 7 doubles each value; level 1
-   quarters it.
-5. Acceleration off: equal to acceleration on at `r` = 0.5 (`m` = 40) at every level; half that at `m` = 20.
+4. Acceleration on, level 5, saved values: `v` = 0 at `m` ≤ 4.8; below 3 counts/s at `m` = 6; 10–35 at `m` = 20;
+   200–400 at `m` = 48; 1,680 from about `m` = 70. Level 7 doubles each value; level 1 quarters it.
+5. Acceleration off (first build's curve): `v`(`m` = 20) ≈ 98.2, `v`(23) ≈ 184.8, `v`(30) ≈ 665.1, 1,200 from `m` ≈ 34;
+   0 at `m` = 2.7.
 6. Remainder: at `v` = 300 counts/s and 1 kHz ticks, 1 s of motion emits exactly 300 counts.
 7. ANSI mode on, no Shift: ^ → Shift+6; ¥ → `31`. With Shift held: 2 → Shift+'; 7 → ' with no Shift in the
    report; 0 → nothing. Shift+6 for ^ arrives as two reports: Shift alone, then Shift and 6.

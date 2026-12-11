@@ -10,7 +10,7 @@ HDRS  := $(wildcard *.h $(H)/*.h $(C)/*.h $(FW)/*/*.h)
 
 TESTS := test_image test_firmup test_console test_failsafe test_keyboard test_console_kbd test_crypto test_vial test_eeprom test_pointer test_stick tide
 
-all: $(addprefix run-,$(TESTS))
+all: $(addprefix run-,$(TESTS)) $(B)/stickemu
 
 $(B):
 	mkdir -p $@
@@ -47,6 +47,9 @@ $(B)/test_pointer: test_pointer.c $(FW)/keyboard/pointer.c $(HDRS) | $(B)
 
 $(B)/test_stick: test_stick.c $(FW)/keyboard/stick.c $(FW)/keyboard/pointer.c $(HDRS) | $(B)
 	$(CC) $(CFLAGS) -o $@ $(filter %.c,$^)
+
+$(B)/stickemu: stickemu.c $(FW)/keyboard/pointer.c $(HDRS) | $(B)
+	$(CC) $(CFLAGS) -o $@ $(filter %.c,$^) -lm
 
 run-tide: $(B)/tide_cli tide_harness.py
 	python3 -I tide_harness.py $(B)/tide_cli

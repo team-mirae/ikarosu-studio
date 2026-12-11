@@ -628,6 +628,11 @@ static void cmd_sticktune(const cmd_t *c, unsigned argc, char **argv)
     lb_reset(&l);
     lb_str(&l, "+STICKTUNE:");
     for (unsigned i = 0; i < PORT_TUNE_N; i++) {
+        if (i == 7) { /* second line: the Scroll layer's curve (SM onwards) and HOLD */
+            put(&l, OUT_TIMEOUT_MS);
+            lb_reset(&l);
+            lb_str(&l, "+STICKTUNE:");
+        }
         lb_char(&l, ' ');
         lb_str(&l, port_tune_names[i]);
         lb_char(&l, '=');
@@ -797,7 +802,7 @@ static const cmd_t commands[] = {
     {"STICKINFO", "AT+STICKINFO", "pointing-stick state and statistics (clears max_m)", cmd_stickinfo, 0, 0},
     {"STICKRAW", "AT+STICKRAW=<ms>", "print each stick packet (dx,dy) for 1-10000 ms", cmd_stickraw, 1, 1},
     {"STICKRESET", "AT+STICKRESET", "power-cycle and re-initialize the stick", cmd_stickreset, 0, 0},
-    {"STICKTUNE", "AT+STICKTUNE[=<FS|M|DZ|FINE|EXP|KNEE|WIDTH|SCROLL|HOLD>,<n>|=DEFAULT]",
+    {"STICKTUNE", "AT+STICKTUNE[=<name>,<n>|=DEFAULT]",
      "show or set a pointer-curve parameter (RAM only)", cmd_sticktune, 0, 2},
 #endif
 #if IK_CONSOLE_BUS || IK_CONSOLE_EEREAD

@@ -444,6 +444,13 @@ firmware builds the 257-point table itself, with its own `ln`/`exp` series in do
 float, no C library), when the parameters change. Host tests check those against libm to 1e-9.
 `AT+STICKTUNE` changes the parameters in RAM.
 
+**D-CURVE-SAVED: the user's tuning is built in; acceleration off is the first build.** After live tuning and a
+10-agent emulator review (the old narrow knee was a two-speed switch that tremor crossed; tests/stickemu.c), the
+user kept `FS=80 M=1680 DZ=60 FINE=100 EXP=1300 KNEE=700 WIDTH=360` and asked for it as the default, with
+acceleration off bringing back the first build's mousemaster curve (fixed, its own table) instead of the linear
+mode. The Scroll layer got its own curve of the same shape in notches/s (the review found the shared curve left no
+medium scroll speed), replacing the fixed scroll ratio.
+
 ## Verification status
 
 | Check | Result |

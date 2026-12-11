@@ -181,7 +181,7 @@ int main(void)
     run_until(now + 1100);
     CHECK(S.state == STICK_ABSENT && !powered);
 
-    /* vector 21 (on the plateau): one full-push packet, then silence: 1,200 counts/s for 15 ms = 18 counts */
+    /* vector 21 (on the plateau): one full-push packet, then silence: 1,680 counts/s for 15 ms = 25 counts */
     ik_pointer pt;
     const ik_pointer_params P = IK_POINTER_DEFAULTS;
     ik_pointer_init(&pt, &P);
@@ -200,7 +200,7 @@ int main(void)
         ik_pointer_tick(&pt, &c, t, &o);
         ys += o.y;
     }
-    CHECK(ys == 18);
+    CHECK(ys == 25);
     CHECK(sum > 0);
     TEST_DONE("test_stick");
 }

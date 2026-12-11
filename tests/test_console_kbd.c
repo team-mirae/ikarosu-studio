@@ -15,6 +15,18 @@ static void expect1(const char *in, const char *l0, const char *l1)
         CHECK_STR(sim_lines[1], l1);
 }
 
+static void expect3(const char *in, const char *l0, const char *l1, const char *l2)
+{
+    sim_clear_output();
+    sim_type(in);
+    CHECK_EQ_U(sim_nlines, 3);
+    if (sim_nlines == 3) {
+        CHECK_STR(sim_lines[0], l0);
+        CHECK_STR(sim_lines[1], l1);
+        CHECK_STR(sim_lines[2], l2);
+    }
+}
+
 int main(void)
 {
     console_init();
@@ -48,14 +60,17 @@ int main(void)
         CHECK_STR(sim_lines[2], "OK");
     }
     expect1("AT+STICKRESET\r", "OK", NULL);
-    expect1("AT+STICKTUNE\r", "+STICKTUNE: FS=80 M=1200 DZ=40 FINE=100 EXP=1500 KNEE=450 WIDTH=300 SCROLL=20 HOLD=15", "OK");
-    expect1("AT+STICKTUNE=knee,500\r",
-            "+STICKTUNE: FS=80 M=1200 DZ=40 FINE=100 EXP=1500 KNEE=500 WIDTH=300 SCROLL=20 HOLD=15", "OK");
+    expect3("AT+STICKTUNE\r", "+STICKTUNE: FS=80 M=1680 DZ=60 FINE=100 EXP=1300 KNEE=700 WIDTH=360",
+            "+STICKTUNE: SM=24 HOLD=15 SDZ=60 SFINE=250 SEXP=1000 SKNEE=600 SWIDTH=500", "OK");
+    expect3("AT+STICKTUNE=sknee,500\r", "+STICKTUNE: FS=80 M=1680 DZ=60 FINE=100 EXP=1300 KNEE=700 WIDTH=360",
+            "+STICKTUNE: SM=24 HOLD=15 SDZ=60 SFINE=250 SEXP=1000 SKNEE=500 SWIDTH=500", "OK");
     expect1("AT+STICKTUNE=FS,5\r", "ERROR: out of range", NULL);
-    expect1("AT+STICKTUNE=SPEED,5\r",
-            "ERROR: usage: AT+STICKTUNE[=<FS|M|DZ|FINE|EXP|KNEE|WIDTH|SCROLL|HOLD>,<n>|=DEFAULT]", NULL);
-    expect1("AT+STICKTUNE=DEFAULT\r",
-            "+STICKTUNE: FS=80 M=1200 DZ=40 FINE=100 EXP=1500 KNEE=450 WIDTH=300 SCROLL=20 HOLD=15", "OK");
+    expect1("AT+STICKTUNE=SPEED,5\r", "ERROR: usage: AT+STICKTUNE[=<name>,<n>|=DEFAULT]", NULL);
+    sim_clear_output();
+    sim_type("AT+STICKTUNE=DEFAULT\r");
+    CHECK_EQ_U(sim_nlines, 3);
+    if (sim_nlines == 3)
+        CHECK_STR(sim_lines[1], "+STICKTUNE: SM=24 HOLD=15 SDZ=60 SFINE=250 SEXP=1000 SKNEE=600 SWIDTH=500");
     sim_clear_output();
     sim_type("AT+GPIO\r");
     CHECK_EQ_U(sim_nlines, 5);

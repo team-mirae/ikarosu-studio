@@ -724,13 +724,15 @@ int port_stick_raw_get(int *dx, int *dy)
 
 void port_stick_reset(void) { ik_stick_reinit(&stick, platform_now_ms()); }
 
-const char *const port_tune_names[PORT_TUNE_N] = {"FS", "M", "DZ", "FINE", "EXP", "KNEE", "WIDTH", "SCROLL", "HOLD"};
+const char *const port_tune_names[PORT_TUNE_N] = {"FS",   "M",  "DZ",    "FINE", "EXP",   "KNEE",  "WIDTH",
+                                                  "SM",   "HOLD", "SDZ", "SFINE", "SEXP", "SKNEE", "SWIDTH"};
 
 void port_stick_tune_get(uint32_t v[PORT_TUNE_N])
 {
     const ik_pointer_params *p = &pointer.p;
     const uint32_t x[PORT_TUNE_N] = {(uint32_t)p->full_scale, (uint32_t)p->top_speed, p->dz, p->fine, p->fine_exp,
-                                     p->knee, p->width, p->scroll, p->hold_ms};
+                                     p->knee, p->width, p->s_top, p->hold_ms, p->s_dz, p->s_fine, p->s_exp,
+                                     p->s_knee, p->s_width};
     memcpy(v, x, sizeof x);
 }
 
@@ -739,8 +741,9 @@ int port_stick_tune_set(const uint32_t v[PORT_TUNE_N])
     for (unsigned i = 0; i < PORT_TUNE_N; i++)
         if (v[i] > 65535u)
             return -1;
-    const ik_pointer_params p = {(int32_t)v[0], (int32_t)v[1], (uint16_t)v[2], (uint16_t)v[3], (uint16_t)v[4],
-                                 (uint16_t)v[5], (uint16_t)v[6], (uint16_t)v[7], (uint16_t)v[8]};
+    const ik_pointer_params p = {(int32_t)v[0], (int32_t)v[1], (uint16_t)v[2],  (uint16_t)v[3],  (uint16_t)v[4],
+                                 (uint16_t)v[5], (uint16_t)v[6], (uint16_t)v[7],  (uint16_t)v[8],  (uint16_t)v[9],
+                                 (uint16_t)v[10], (uint16_t)v[11], (uint16_t)v[12], (uint16_t)v[13]};
     return ik_pointer_set_params(&pointer, &p);
 }
 

@@ -53,9 +53,9 @@ int main(void)
 {
     /* the firmware's own pow/exp/ln match libm, for the defaults and other shapes */
     const ik_pointer_params shapes[] = {D,
-                                        {80, 1200, 0, 250, 2200, 600, 500, 20, 15},
-                                        {60, 900, 100, 0, 3000, 300, 100, 50, 20},
-                                        {100, 3000, 20, 500, 800, 800, 400, 10, 10}};
+                                        {80, 1200, 0, 250, 2200, 600, 500, 20, 15, 0, 100, 2000, 500, 300},
+                                        {60, 900, 100, 0, 3000, 300, 100, 50, 20, 100, 0, 3000, 300, 100},
+                                        {100, 3000, 20, 500, 800, 800, 400, 10, 10, 20, 500, 800, 800, 400}};
     for (unsigned s = 0; s < 4; s++) {
         CHECK(ik_pointer_params_check(&shapes[s]) == 0);
         double prev = 0;
@@ -66,23 +66,56 @@ int main(void)
             prev = c;
         }
     }
+    /* the Scroll layer's curve is the same shape with its own values */
+    for (unsigned s2 = 0; s2 < 4; s2++) {
+        ik_pointer_params q = shapes[s2];
+        q.dz = q.s_dz, q.fine = q.s_fine, q.fine_exp = q.s_exp, q.knee = q.s_knee, q.width = q.s_width;
+        for (unsigned i = 0; i <= 1000; i++)
+            CHECK(near(ik_pointer_scroll_curve(&shapes[s2], i / 1000.0), formula(&q, i / 1000.0), 1e-9));
+    }
     ik_pointer_init(&PT, &D);
     for (unsigned i = 0; i <= 256; i++)
         CHECK(near(PT.curve[i] / 65536.0, formula(&D, i / 256.0), 1.0 / 65536));
 
-    /* the shape asked for: very slow, a rapid rise, a plateau (defaults: full scale 80, M 1,200) */
-    CHECK(speed(5, true, 3) == 0);                        /* dead zone: m <= 3.2 */
-    CHECK(speed(5, true, 16) < 15);                       /* light push: very slow */
-    CHECK(speed(5, true, 24) < 30);                       /* still slow where the rise begins (r = 0.30) */
-    CHECK(near(speed(5, true, 36), 1200 * formula(&D, 0.45), 2)); /* middle of the rise */
-    CHECK(speed(5, true, 36) > 550 && speed(5, true, 36) < 700);
-    CHECK(near(speed(5, true, 48), 1200, 1));             /* plateau from r = 0.60 */
-    CHECK(near(speed(5, true, 84), 1200, 1));             /* the hardest push measured */
-    CHECK(near(speed(7, true, 48), 2400, 2) && near(speed(1, true, 48), 300, 1));
-    /* acceleration off: linear, equal to the curve at r = 0.5 */
-    for (unsigned l = 1; l <= 10; l++)
-        CHECK(near(speed(l, false, 40), speed(l, true, 40), 1));
-    CHECK(near(speed(5, false, 20), speed(5, false, 40) / 2, 1));
+    /* the saved tuning (user, 2026-12-11): barely moving, a wide smooth rise, a plateau at 1,680 */
+    CHECK(speed(5, true, 4) == 0);                          /* dead zone: m <= 4.8 */
+    CHECK(speed(5, true, 6) < 3);
+    CHECK(speed(5, true, 20) > 10 && speed(5, true, 20) < 35);
+    CHECK(near(speed(5, true, 40), 1680 * formula(&D, 0.5), 2));
+    CHECK(speed(5, true, 48) > 200 && speed(5, true, 48) < 400);
+    CHECK(near(speed(5, true, 80), 1680, 1) && near(speed(5, true, 113), 1680, 1));
+    CHECK(near(speed(7, true, 80), 3360, 2) && near(speed(1, true, 80), 420, 1));
+    /* scrolling has usable medium speeds: notches/s rise gradually from about 1 to the 24 plateau */
+    {
+        ik_pointer_params q = D;
+        q.dz = q.s_dz, q.fine = q.s_fine, q.fine_exp = q.s_exp, q.knee = q.s_knee, q.width = q.s_width;
+        const unsigned ms[] = {20, 32, 48, 64, 80};
+        double prev = 0;
+        for (unsigned i = 0; i < 5; i++) {
+            double want = 24 * formula(&q, ms[i] / 80.0);
+            CHECK(want > prev);
+            prev = want;
+        }
+        CHECK(24 * formula(&q, 20 / 80.0) > 0.5 && 24 * formula(&q, 20 / 80.0) < 2);
+        CHECK(24 * formula(&q, 32 / 80.0) > 2 && 24 * formula(&q, 32 / 80.0) < 4);
+        CHECK(24 * formula(&q, 48 / 80.0) > 10 && 24 * formula(&q, 48 / 80.0) < 17);
+        CHECK(24 * formula(&q, 64 / 80.0) > 22);
+    }
+    /* acceleration off = the first build's curve (stick.md vectors 16-19): full scale 45, top 1,200 */
+    CHECK(near(speed(5, false, 45), 1200, 1));
+    CHECK(near(speed(5, false, 20), 98.2, 1.5));
+    CHECK(near(speed(5, false, 23), 184.8, 1.5)); /* magnitudes are whole counts */
+    CHECK(near(speed(5, false, 30), 665.1, 3));
+    CHECK(near(speed(5, false, 34), 1200, 1) && near(speed(5, false, 90), 1200, 1));
+    CHECK(speed(5, false, 2.7) == 0);
+    CHECK(near(speed(7, false, 30), 2 * 665.1, 6));
+    for (unsigned i = 0; i <= 1000; i++) { /* the firmware's copy of the formula, against libm */
+        double r = i / 1000.0, t = 0.06, sa = 0.75, fine = r <= t ? 0 : 0.25 * pow((r - t) / (1 - t), 2.2),
+               fs = 0.25 * pow((sa - t) / (1 - t), 2.2), k = (r - t) / (sa - t);
+        k = k > 1 ? 1 : k;
+        double want = r <= t ? 0 : fine + (1 - fs) * pow(k, 5);
+        CHECK(near(ik_pointer_curve_original(r), want > 1 ? 1 : want, 1e-9));
+    }
 
     /* live tuning: invalid values change nothing; valid ones rebuild the table */
     ik_pointer_params bad = D;
@@ -90,11 +123,11 @@ int main(void)
     CHECK(ik_pointer_set_params(&PT, &bad) == -1 && PT.p.width == D.width);
     ik_pointer_params faster = D;
     faster.top_speed = 2400;
-    CHECK(ik_pointer_set_params(&PT, &faster) == 0 && near(speed(5, true, 60), 2400, 1));
+    CHECK(ik_pointer_set_params(&PT, &faster) == 0 && near(speed(5, true, 80), 2400, 1));
     CHECK(ik_pointer_set_params(&PT, &D) == 0);
 
     long s[4], n[4];
-    /* controls.md vector 6: a constant speed for 1 s emits exactly its whole counts */
+    /* controls.md vector 6: a constant speed for 1 s emits exactly its whole counts (here acceleration off) */
     ik_pointer_cfg lin = {5, false, false, false, false};
     int64_t v = ik_pointer_speed_q16(&PT, &lin, 10);
     run(&PT, &lin, 10, 0, 1000, s);
@@ -108,13 +141,18 @@ int main(void)
     CHECK(n[0] == -s[0] && n[1] == -s[1]);
     /* Scroll layer: push away (dy < 0) = wheel up, push right = pan right; scale 20 per mille; no pointer motion */
     c.natural_point = false, c.scroll = true;
-    run(&PT, &c, 0, -60, 1000, s);
-    CHECK(s[0] == 0 && s[1] == 0 && s[3] == 0 && near(s[2], 1200 * 0.02, 1));
-    run(&PT, &c, 60, 0, 1000, s);
+    run(&PT, &c, 0, -80, 1000, s);
+    CHECK(s[0] == 0 && s[1] == 0 && s[3] == 0 && near(s[2], 24, 1)); /* the scroll curve's plateau */
+    run(&PT, &c, 80, 0, 1000, s);
     CHECK(s[3] > 0 && s[2] == 0);
     c.natural_scroll = true;
-    run(&PT, &c, 0, -60, 1000, n);
-    CHECK(near(n[2], -1200 * 0.02, 1));
+    run(&PT, &c, 0, -80, 1000, n);
+    CHECK(near(n[2], -24, 1));
+    /* acceleration off scrolls with the first build's factor (20 per mille of 1,200) */
+    c.natural_scroll = false, c.accel = false;
+    run(&PT, &c, 0, -45, 1000, n);
+    CHECK(near(n[2], 1200 * 0.02, 1));
+    c.accel = true;
     /* dead zone: nothing */
     c.scroll = false;
     run(&PT, &c, 3, 0, 1000, s);

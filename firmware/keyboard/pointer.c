@@ -60,28 +60,53 @@ static double exp_d(double y)
 
 static double pow_d(double x, double y) { return x <= 0.0 ? 0.0 : exp_d(y * ln_d(x)); }
 
-double ik_pointer_curve(const ik_pointer_params *p, double r)
+static double shape(unsigned dz, unsigned fine_pm, unsigned exp_k, unsigned knee, unsigned width, double r)
 {
-    double t = p->dz / 1000.0, fine = p->fine / 1000.0, a = p->fine_exp / 1000.0;
-    double knee = p->knee / 1000.0, w = p->width / 1000.0;
+    double t = dz / 1000.0, fine = fine_pm / 1000.0, a = exp_k / 1000.0;
+    double kn = knee / 1000.0, w = width / 1000.0;
     if (r <= t)
         return 0.0;
     if (r > 1.0)
         r = 1.0;
     double x = (r - t) / (1.0 - t);
-    double k = (r - (knee - w / 2.0)) / w;
+    double k = (r - (kn - w / 2.0)) / w;
     k = k < 0.0 ? 0.0 : k > 1.0 ? 1.0 : k;
     double S = k * k * (3.0 - 2.0 * k);
     double c = S >= 1.0 || fine <= 0.0 ? S : fine * pow_d(x, a) * (1.0 - S) + S;
     return c < 0.0 ? 0.0 : c > 1.0 ? 1.0 : c;
 }
 
+double ik_pointer_curve(const ik_pointer_params *p, double r)
+{
+    return shape(p->dz, p->fine, p->fine_exp, p->knee, p->width, r);
+}
+
+double ik_pointer_scroll_curve(const ik_pointer_params *p, double r)
+{
+    return shape(p->s_dz, p->s_fine, p->s_exp, p->s_knee, p->s_width, r);
+}
+
+double ik_pointer_curve_original(double r)
+{
+    const double t = 0.06, s = 0.75, a = 2.2, b = 5.0, F = 0.25;
+    if (r <= t)
+        return 0.0;
+    if (r > 1.0)
+        r = 1.0;
+    double fine = F * pow_d((r - t) / (1.0 - t), a), fine_s = F * pow_d((s - t) / (1.0 - t), a);
+    double k = (r - t) / (s - t);
+    k = k > 1.0 ? 1.0 : k;
+    double c = fine + (1.0 - fine_s) * pow_d(k, b);
+    return c > 1.0 ? 1.0 : c;
+}
+
 int ik_pointer_params_check(const ik_pointer_params *p)
 {
     bool ok = p->full_scale >= 10 && p->full_scale <= 255 && p->top_speed >= 50 && p->top_speed <= 20000 &&
               p->dz <= 300 && p->fine <= 1000 && p->fine_exp >= 300 && p->fine_exp <= 6000 && p->width >= 20 &&
-              p->width <= 1000 && p->knee <= 1000 && p->knee >= p->dz && p->scroll >= 1 && p->scroll <= 1000 &&
-              p->hold_ms >= 5 && p->hold_ms <= 200;
+              p->width <= 1000 && p->knee <= 1000 && p->knee >= p->dz && p->hold_ms >= 5 && p->hold_ms <= 200 &&
+              p->s_top >= 1 && p->s_top <= 120 && p->s_dz <= 300 && p->s_fine <= 1000 && p->s_exp >= 300 &&
+              p->s_exp <= 6000 && p->s_width >= 20 && p->s_width <= 1000 && p->s_knee <= 1000 && p->s_knee >= p->s_dz;
     return ok ? 0 : -1;
 }
 
@@ -89,6 +114,10 @@ static void build(ik_pointer *pt)
 {
     for (unsigned i = 0; i <= 256; i++)
         pt->curve[i] = (uint32_t)(ik_pointer_curve(&pt->p, i / 256.0) * 65536.0 + 0.5);
+    for (unsigned i = 0; i <= 256; i++)
+        pt->scurve[i] = (uint32_t)(ik_pointer_scroll_curve(&pt->p, i / 256.0) * 65536.0 + 0.5);
+    for (unsigned i = 0; i <= 256; i++)
+        pt->orig[i] = (uint32_t)(ik_pointer_curve_original(i / 256.0) * 65536.0 + 0.5);
 }
 
 void ik_pointer_init(ik_pointer *pt, const ik_pointer_params *p)
@@ -110,7 +139,7 @@ int ik_pointer_set_params(ik_pointer *pt, const ik_pointer_params *p)
 
 void ik_pointer_stop(ik_pointer *pt)
 {
-    pt->vx = pt->vy = 0;
+    pt->vx = pt->vy = pt->sx = pt->sy = 0;
     pt->moving = false;
     pt->acc[0] = pt->acc[1] = 0;
 }
@@ -118,23 +147,33 @@ void ik_pointer_stop(ik_pointer *pt)
 int64_t ik_pointer_speed_q16(const ik_pointer *pt, const ik_pointer_cfg *cfg, uint32_t magnitude)
 {
     const ik_pointer_params *p = &pt->p;
-    if (p->full_scale <= 0)
+    int32_t fs = cfg->accel ? p->full_scale : IK_ORIGINAL_FULL_SCALE;
+    int32_t top = cfg->accel ? p->top_speed : IK_ORIGINAL_TOP_SPEED;
+    const uint32_t *tab = cfg->accel ? pt->curve : pt->orig;
+    if (fs <= 0)
         return 0;
-    uint64_t rq = (uint64_t)magnitude * 65536u / (uint32_t)p->full_scale; /* deflection in Q16 */
+    uint64_t rq = (uint64_t)magnitude * 65536u / (uint32_t)fs; /* deflection in Q16 */
     if (rq > 65536u)
         rq = 65536u;
     unsigned lv = cfg->level < 1 ? 1u : cfg->level > 10 ? 10u : cfg->level;
     int64_t m = level_q16[lv - 1];
-    int64_t unit; /* speed / M in Q16 */
-    if (cfg->accel) {
-        unsigned i = (unsigned)(rq >> 8), f = (unsigned)(rq & 0xFFu);
-        unit = i >= 256 ? pt->curve[256]
-                        : pt->curve[i] + (((int64_t)pt->curve[i + 1] - pt->curve[i]) * f >> 8);
-    } else {
-        /* V_lin = 2 curve(0.5) M, so both modes agree at r = 0.5 (controls.md) */
-        unit = (int64_t)rq * 2 * pt->curve[128] >> 16;
-    }
-    return (int64_t)p->top_speed * unit * m >> 16; /* counts/s in Q16 */
+    unsigned i = (unsigned)(rq >> 8), f = (unsigned)(rq & 0xFFu);
+    int64_t unit = i >= 256 ? tab[256] : tab[i] + (((int64_t)tab[i + 1] - tab[i]) * f >> 8); /* speed / top, Q16 */
+    return (int64_t)top * unit * m >> 16; /* counts/s in Q16 */
+}
+
+/* Scroll speed in notches/s (Q16) for a report magnitude (acceleration on: the Scroll layer's own curve). */
+static int64_t scroll_speed_q16(const ik_pointer *pt, const ik_pointer_cfg *cfg, uint32_t magnitude)
+{
+    const ik_pointer_params *p = &pt->p;
+    uint64_t rq = (uint64_t)magnitude * 65536u / (uint32_t)p->full_scale;
+    if (rq > 65536u)
+        rq = 65536u;
+    unsigned lv = cfg->level < 1 ? 1u : cfg->level > 10 ? 10u : cfg->level;
+    unsigned i = (unsigned)(rq >> 8), f = (unsigned)(rq & 0xFFu);
+    const uint32_t *tab = pt->scurve;
+    int64_t unit = i >= 256 ? tab[256] : tab[i] + (((int64_t)tab[i + 1] - tab[i]) * f >> 8);
+    return (int64_t)p->s_top * unit * (int64_t)level_q16[lv - 1] >> 16;
 }
 
 void ik_pointer_input(ik_pointer *pt, const ik_pointer_cfg *cfg, int32_t dx, int32_t dy, uint64_t now)
@@ -144,12 +183,17 @@ void ik_pointer_input(ik_pointer *pt, const ik_pointer_cfg *cfg, int32_t dx, int
     if (!pt->moving)
         pt->last_tick = now; /* motion starts now, not at the last idle tick */
     pt->last_input = now;
-    if (v == 0) { /* inside the dead zone (or no movement): no motion, remainder cleared */
+    /* the Scroll layer's own curve; with acceleration off, the first build's fixed fraction of the pointer speed */
+    int64_t sv = !mag ? 0 : cfg->accel ? scroll_speed_q16(pt, cfg, mag) : v * IK_ORIGINAL_SCROLL / 1000;
+    if (v == 0 && sv == 0) { /* inside both dead zones (or no movement): no motion, remainder cleared */
         ik_pointer_stop(pt);
         return;
     }
+    pt->orig_mode = !cfg->accel;
     pt->vx = v * dx / (int64_t)mag;
     pt->vy = v * dy / (int64_t)mag;
+    pt->sx = sv * dx / (int64_t)mag;
+    pt->sy = sv * dy / (int64_t)mag;
     pt->moving = true;
 }
 
@@ -180,9 +224,8 @@ bool ik_pointer_tick(ik_pointer *pt, const ik_pointer_cfg *cfg, uint64_t now, ik
             dt = MAX_DT_MS;
         int64_t vx = pt->vx, vy = pt->vy;
         if (cfg->scroll) {
-            int64_t num = pt->p.scroll, den = 1000;
             /* push away = scroll up (positive wheel), push right = scroll right */
-            int64_t wheel = -vy * num / den, pan = vx * num / den;
+            int64_t wheel = -pt->sy, pan = pt->sx;
             if (cfg->natural_scroll)
                 wheel = -wheel, pan = -pan;
             pt->acc[0] += wheel * (int64_t)dt;
