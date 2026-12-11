@@ -5,10 +5,12 @@
 **ikarosu-studio** is a custom firmware for the **HHKB Studio** (JIS layout, `PD-ID120`),
 the sibling of [ikarosu](https://github.com/team-mirae/ikarosu) for the HHKB Professional HYBRID.
 
-**Status:** research. Nothing here is a keyboard firmware yet. The reference test firmware
-([hhkb-studio-re](https://github.com/Larandar/hhkb-studio-re)'s prober, with our patches) installs and uninstalls
-cleanly on a `PD-ID120` revision A4 through PFU's own updater. The clean-room rewrite in C is planned in
-[REENGINEER.md](REENGINEER.md).
+**Status:** in progress. The clean-room keyboard firmware (`firmware/`, `make both`) types, with profiles, ANSI mode,
+NKRO, bada-tide and Vial; keymaps are saved to the EEPROM. Pointing stick, gesture pads and Bluetooth are not done
+yet. Plan in [REENGINEER.md](REENGINEER.md); every install in [docs/hardware-log.md](docs/hardware-log.md).
+
+**Keymap editor:** [ikarosu.teammirae.com](https://ikarosu.teammirae.com) (ikarosu's remap app; it picks the Studio's
+board when a Studio is connected). Vial and vial.rocks work too.
 
 Read [CAUTION.md](CAUTION.md) before installing anything.
 
