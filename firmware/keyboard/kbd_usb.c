@@ -255,6 +255,17 @@ static void presence_update(const uint16_t now[DB_ROWS])
     }
 }
 
+/* LED mode from the presence state (vial.md "Presence chord") and ANSI mode. */
+static ik_led_mode presence_led_mode(int ansi)
+{
+    uint64_t t = platform_now_ms();
+    int conflict = t < presence.refused_until;
+    int granted = presence.granted && t < presence.granted_until;
+    int pending = presence.pending && t < presence.pending_until;
+    int chord = presence.chord_since != 0;
+    return ik_led_mode_pick(conflict, granted, chord, pending, ansi);
+}
+
 bool tide_port_presence(uint8_t request)
 {
     uint16_t now[DB_ROWS];
@@ -436,7 +447,7 @@ static void tide_task(void)
 void keyboard_task(void)
 {
     process_matrix();
-    leds_task(platform_now_ms(), keys.ansi);
+    leds_task(platform_now_ms(), presence_led_mode(keys.ansi));
     bool mounted = tud_mounted();
     if (mounted && !was_mounted)
         owed.kbd = owed.mouse = owed.consumer = owed.system = true;

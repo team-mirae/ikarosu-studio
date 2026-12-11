@@ -1,5 +1,5 @@
 /* Status LEDs (pins.md: PA4-PA7 select LED 1-4, PA8-PA10 colour R G B, all active low; PA14 = LED supply).
- * Only the ANSI-mode pattern exists so far (controls.md, user decision 2026-12-11). */
+ * Patterns: ANSI mode (controls.md) and the presence chord (vial.md), both user decisions 2026-12-11. */
 #ifndef IK_LEDS_H
 #define IK_LEDS_H
 
@@ -8,10 +8,33 @@
 #define ANSI_LED_STEP_MS 125u
 #define ANSI_LED_CYCLE_MS 1000u /* LED 4, 3, 2, 1 (125 ms each), then 500 ms dark */
 
-/* Which LED (1-4) the ANSI pattern lights at this time, or 0 for none. Portable. */
+/* What to show, highest priority first in ik_led_mode_pick. */
+typedef enum {
+    LED_OFF,
+    LED_ANSI,     /* yellow running 4-3-2-1 */
+    LED_PENDING,  /* presence request pending: all blue, 1 Hz */
+    LED_CHORD,    /* A S D F held while a request is pending: all blue, steady */
+    LED_GRANTED,  /* granted, 10 s window: all blue, 2 Hz */
+    LED_CONFLICT, /* conflicting requests refused for 15 s: all red, 2 Hz */
+} ik_led_mode;
+
+enum { LED_R = 1, LED_G = 2, LED_B = 4 };
+
+typedef struct {
+    uint8_t leds; /* bit i = LED i + 1 lit */
+    uint8_t rgb;  /* LED_R | LED_G | LED_B */
+} ik_led_frame;
+
+/* Which LED (1-4) the ANSI pattern lights at this time, or 0 for none. */
 unsigned ik_ansi_led_slot(uint64_t ms);
 
-/* Hardware: drive the pattern while `ansi` is true; everything dark and PA14 back to reset state otherwise. */
-void leds_task(uint64_t ms, int ansi);
+/* The frame a mode shows at time ms. Portable. */
+ik_led_frame ik_led_frame_at(ik_led_mode m, uint64_t ms);
+
+/* Presence patterns override ANSI mode; the conflict pattern overrides everything. */
+ik_led_mode ik_led_mode_pick(int conflict, int granted, int chord_held, int pending, int ansi);
+
+/* Hardware: show the frame for this mode now; everything dark and PA14 back to reset state for LED_OFF. */
+void leds_task(uint64_t ms, ik_led_mode m);
 
 #endif

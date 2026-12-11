@@ -514,6 +514,32 @@ static void ansi(void)
     CHECK(!bit(r, 0x31) && !bit(r, 0x89));
 }
 
+static void presence_leds(void)
+{
+    /* vial.md "Presence chord" LED patterns and priorities */
+    CHECK_EQ_U(ik_led_mode_pick(0, 0, 0, 0, 0), LED_OFF);
+    CHECK_EQ_U(ik_led_mode_pick(0, 0, 0, 0, 1), LED_ANSI);
+    CHECK_EQ_U(ik_led_mode_pick(0, 0, 0, 1, 1), LED_PENDING);
+    CHECK_EQ_U(ik_led_mode_pick(0, 0, 1, 1, 0), LED_CHORD);
+    CHECK_EQ_U(ik_led_mode_pick(0, 0, 1, 0, 0), LED_OFF); /* "asdf" typed with nothing pending: dark */
+    CHECK_EQ_U(ik_led_mode_pick(0, 1, 1, 0, 1), LED_GRANTED);
+    CHECK_EQ_U(ik_led_mode_pick(1, 1, 1, 1, 1), LED_CONFLICT);
+    ik_led_frame f = ik_led_frame_at(LED_PENDING, 100);
+    CHECK(f.leds == 0x0F && f.rgb == LED_B);
+    f = ik_led_frame_at(LED_PENDING, 600);
+    CHECK(f.leds == 0);
+    f = ik_led_frame_at(LED_GRANTED, 260);
+    CHECK(f.leds == 0);
+    f = ik_led_frame_at(LED_GRANTED, 510);
+    CHECK(f.leds == 0x0F && f.rgb == LED_B);
+    f = ik_led_frame_at(LED_CONFLICT, 0);
+    CHECK(f.leds == 0x0F && f.rgb == LED_R);
+    f = ik_led_frame_at(LED_CHORD, 777);
+    CHECK(f.leds == 0x0F && f.rgb == LED_B);
+    f = ik_led_frame_at(LED_ANSI, 130);
+    CHECK(f.leds == 0x04 && f.rgb == (LED_R | LED_G)); /* LED 3, yellow */
+}
+
 static void ansi_led(void)
 {
     /* controls.md vector 10 */
@@ -533,6 +559,7 @@ int main(void)
 {
     ik_profiles_default(P);
     ansi_led();
+    presence_leds();
     debounce_vectors();
     virtual_positions();
     keymap_matches_spec();

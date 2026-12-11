@@ -61,7 +61,13 @@ ikarosu's convention (team-mirae/ikarosu, `docs/presence.md`) `(decided)`:
   keymap reset, and the bootloader jump.
 - **DIP SW1 ON** grants every chord request at once, read at each request ([matrix.md](matrix.md#dip-switches)).
 - A second, different request while one is pending or granted refuses both for 15 s.
-- Status-LED patterns for pending and granted are specified with the LEDs (later).
+- **Status LEDs** `(decided 2026-12-11, user; after ikarosu's presence.md)`, on all four status LEDs together:
+  - request pending: blue, blinking 1 Hz (500 ms on, 500 ms off);
+  - exactly A S D F held while a request is pending: blue, steady;
+  - granted (the 10 s window): blue, blinking 2 Hz (250 ms on, 250 ms off);
+  - conflicting requests refused (15 s): red, blinking 2 Hz (ikarosu's orange needs PWM on the colour lines; red
+    until the LED spec adds it).
+  - These override ANSI mode's pattern while they last; the conflict pattern overrides everything.
 
 ## Test vectors
 
