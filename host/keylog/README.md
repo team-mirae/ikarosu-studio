@@ -20,3 +20,6 @@ open host/keylog/build/KeyLog.app
 - Vendor interfaces (bada-tide `0xFF00`, Vial `0xFF60`) are left alone, so other tools keep working.
 - If another program holds the keyboard (Karabiner-Elements), seizing fails and the log says so; it then only
   listens, and keys still reach macOS.
+- **Keyboards may refuse to be seized** by a normal user process: macOS answered `0xE00002C1` (not privileged) for
+  the keyboard interface of the HHKB Studio while its mouse interface was seized. KeyLog then listens only and keys
+  still reach macOS; the log says so at the top.
