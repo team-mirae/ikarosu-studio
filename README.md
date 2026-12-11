@@ -23,7 +23,7 @@ Read [CAUTION.md](CAUTION.md) before installing anything.
 | `docs/hardware-log.md` | every install on real hardware |
 | `docs/spec/` | behaviour specs for the clean-room rewrite (written from the reference; implementers read only these) |
 | `firmware/` | clean-room diagnostic image (milestone 1), C, TinyUSB; `make` at the top builds everything |
-| `host/` | clean-room host tools: `ikpack` (image packer) and `ikflash` (macOS flasher, dry run unless `--execute`) |
+| `host/` | clean-room host tools: `ikpack` (image packer), `ikflash` (macOS flasher, dry run unless `--execute`), `keylog/` (Mac app that swallows a keyboard and logs every event) |
 | `common/`, `tests/` | code shared by firmware and host; host tests for the spec test vectors, QEMU smoke tests |
 | `docs/impl/DECISIONS.md` | provenance and the reasons behind each implementation decision |
 | `third_party/tinyusb` | TinyUSB 0.21.0 (MIT), USB device stack |
