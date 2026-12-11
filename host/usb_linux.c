@@ -48,7 +48,7 @@ void ik_usb_wait_ms(int ms)
 }
 
 /* Registry of the nodes found by the last scan; an id is index + 1 and stays valid until the next scan. */
-static char nodes[MAX_NODES][32];
+static char nodes[MAX_NODES][300];
 static int nnodes;
 
 static uint64_t remember(const char *dev)
@@ -137,7 +137,7 @@ int ik_usb_scan(ik_found *out, int max)
         while ((e = readdir(d))) {
             if (strncmp(e->d_name, "hidraw", 6))
                 continue;
-            char sys[PATH_MAX], usb[PATH_MAX], devpath[32];
+            char sys[PATH_MAX], usb[PATH_MAX], devpath[300];
             snprintf(sys, sizeof sys, "/sys/class/hidraw/%s/device", e->d_name);
             if (usb_device_of(sys, usb))
                 continue;
@@ -193,7 +193,7 @@ int ik_usb_scan(ik_found *out, int max)
         while ((e = readdir(d))) {
             if (strncmp(e->d_name, "ttyACM", 6))
                 continue;
-            char sys[PATH_MAX], usb[PATH_MAX], devpath[32];
+            char sys[PATH_MAX], usb[PATH_MAX], devpath[300];
             snprintf(sys, sizeof sys, "/sys/class/tty/%s/device", e->d_name);
             if (usb_device_of(sys, usb))
                 continue;
