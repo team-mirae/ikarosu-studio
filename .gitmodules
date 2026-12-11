@@ -1,3 +1,6 @@
 [submodule "third_party/hhkb-studio-re"]
 	path = third_party/hhkb-studio-re
 	url = https://github.com/Larandar/hhkb-studio-re.git
+[submodule "third_party/tinyusb"]
+	path = third_party/tinyusb
+	url = https://github.com/hathach/tinyusb.git

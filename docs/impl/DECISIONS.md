@@ -1,0 +1,268 @@
+# Implementation decisions: milestone 1 (prober parity)
+
+The engineering record of the clean-room implementation of milestone 1 ([REENGINEER.md](../../REENGINEER.md),
+Phase 2): what was built, from which inputs, and why each major choice was made. Code comments cite the decision IDs
+below (`D-…`).
+
+## Provenance
+
+- **Who:** an AI implementer, Claude Opus 5.5 (Claude Code), in one session on 2026-12-11, briefed by the repository
+  owner as an implementer for milestone 1.
+- **Read for the implementation:** `docs/spec/*.md` (the eight milestone-1 specs), `CAUTION.md`, `CLAUDE.md`,
+  `REENGINEER.md`. Also opened, outside that list: `README.md`, `AGENTS.md`, `.gitignore`, `.gitmodules` (submodule
+  URLs only) and `docs/hardware-log.md` (install results, no code), and the source of TinyUSB 0.21.0 (MIT), which
+  REENGINEER.md allows. Two spec-writer commits landed during the session; their diffs were read for
+  `docs/spec/firmup.md` (`6371506`) and for `failsafe.md`, `matrix.md` (DIP switches), `console.md` and `eeprom.md`
+  (`e4bb605`).
+- **Review:** a second implementer-side agent under the same path restrictions reviewed the hardware-facing code
+  (registers, start-up order, failsafe paths, I²C pin layer, USB shim). Its findings and what was done about them are
+  under D-SW6, D-RESET-ENTRY, D-TICK-CHECK, D-STACK-GUARD and D-CLOCK.
+- **Never opened:** `third_party/hhkb-studio-re`, `patches/`, `tools/pack_elf.py` (nor anything else in `tools/`),
+  the top-level `build/` and `local/` directories, and the hhkb-studio-re repository online. Directory listings showed
+  the names `tools/pack_elf.py`, `tools/probe_dump.py` and `scripts/build-reference.sh`; their contents were not read.
+  The optional host tests that take a reference prober image or PFU's container read those files only through our
+  own checker, and only when the user points them at a file (`IK_TEST_PROBER_IMAGE`, `IK_TEST_PFU_CONTAINER`); they
+  were not run in this session.
+- **Not consulted, but disclosed:** register addresses and bit positions in `firmware/platform/regs.h` and
+  `firmware/usb/stm32l4xx.h` were written from the implementer's knowledge of ST's RM0394 and ARM's ARMv7-M
+  Architecture Reference Manual, without opening those PDFs in the session. They must be checked against the manuals
+  (see "Open items"). The implementer is a language model trained on public text and code, which may include public
+  firmware for this or similar keyboards; nothing here was retrieved from such a source during the session, and the
+  structure follows the specs and the choices below.
+- **Third-party code in the image:** TinyUSB 0.21.0 (`third_party/tinyusb`, MIT, unmodified) and libgcc (GCC
+  runtime library exception). No ST CMSIS/HAL/LL code, no ARM CMSIS code, no C library.
+
+## What was built
+
+| Path | What | Spec |
+|---|---|---|
+| `common/crc32.c` | CRC-32 shared by firmware and host | image.md, console.md |
+| `host/image.c`, `host/elf.c`, `host/ikpack.c` | image packer and `check` mode | image.md |
+| `host/container.c` | PFU container parser and checks | firmup.md |
+| `host/firmup.c` | `F7`/`F6` updater protocol, transport-independent | firmup.md |
+| `host/usb_macos.c`, `host/ikflash.c` | macOS flasher, dry run by default | firmup.md |
+| `firmware/platform/` | vector table, start-up, clocks, time, pins, watchdog, exits | platform.md, failsafe.md |
+| `firmware/console/` | line discipline, parser, commands | console.md |
+| `firmware/i2c/` | bit-banged master and its PB9/PB8 pin layer | i2c.md, eeprom.md |
+| `firmware/usb/` | TinyUSB configuration, descriptors, device-header shim | console.md |
+| `tests/` | host tests for every spec test vector that can run without hardware; QEMU smoke tests | all |
+
+## Decisions
+
+### Process and structure
+
+**D-LANG: C everywhere, host tools included.** REENGINEER.md fixes C for the firmware. The host packer and flasher
+are C too, so the CRC, the image checks and the protocol code exist once and the flasher can refuse exactly what the
+packer refuses. No Python dependency (hidapi bindings) for the flasher: macOS IOKit is called directly.
+
+**D-PORTABLE: hardware-free cores behind link-time interfaces.** The console (`console/port.h`), the I²C master
+(`i2c/i2c_hal.h`) and the failsafe decisions (`platform/failsafe_logic.c`) contain no register access. The firmware
+links them against the STM32 layer; the host tests link them against a simulation. This is what makes "host tests
+for every test vector" possible before any hardware run, and keeps the code a reviewer must check against RM0394
+small (`platform.c`, `startup.c`, `i2c_hal_stm32.c`, `main.c`).
+
+**D-LOOP: one thread, a super-loop, no RTOS.** Milestone 1 does one thing at a time (console.md: "one command at a
+time"). A single `port_poll()` feeds the watchdog, runs TinyUSB's task, drains USB input and checks the USB deadline;
+the main loop and every wait inside a command call it. That makes `port_poll()` "the one task that proves the system
+is alive" (failsafe.md section 1): a stuck loop that stops calling it is caught by the watchdog, and no interrupt
+feeds the watchdog. FreeRTOS would add a scheduler and a second failure surface for no milestone-1 benefit.
+
+**D-SIM: a bit-level I²C bus simulation for the tests.** `tests/sim.c` models wired-AND lines, START/STOP detection,
+the EEPROM (2-byte addressing, bit 15 ignored), the ID page and the four pads (register NACK at `0x20`+, reads from
+the last written offset, `0xFF` past 32 bytes, clock stretching, a pad that holds SCL for good). The tests check the
+transcripts of i2c.md and eeprom.md, that every SCL phase is at least 5 µs, that the pins end in reset state, that no
+data byte is ever written to any device, and that a stretch is never abandoned before 1 s. Two deliberate mutations
+of the master (a 5 ms stretch limit; ACK on the last read byte) were confirmed to fail the tests.
+
+**D-QEMU: smoke tests in QEMU's STM32L4 board.** QEMU 11's `b-l475e-iot01a` has no USB, HSI48 or IWDG, so it
+cannot run the image to its console. It does run the reset entry, `crt0`, the watchdog arming and the exit path. A
+small stand-in for PFU's updater at `0x08000000` (`tests/qemu/stub.S`, QEMU only) starts the image, and after
+the image's system reset reports the hand-over words it finds. Two runs: the normal image (its bounded clock wait
+gives up in QEMU, so it enters the updater) and a build with an undefined instruction right after `crt0` (fault
+handler → updater). Both must show ownership word `0`, A `0xAEDEAEDE`, B `0x0D15EA5E` after the reset.
+
+### Image and packer
+
+**D-ELF-PADDR: the packer builds the payload from PT_LOAD segments by physical (load) address.** `.data` is linked in
+RAM but loaded from flash; using `p_paddr` places it in the image where `crt0` copies it from. Segments without file
+bytes (`.bss`, the stack) are skipped. The link uses `-z max-page-size=8` so the ELF header is not pulled into the
+first loadable segment (with the default page size the first segment started at `0x08008000`, which the packer
+correctly refused).
+
+**D-CRC: one CRC routine, bitwise.** The DFU suffix CRC is the running register without the final XOR; the console
+CRC is zlib's (with it). Both come from `ik_crc32_update`. Bitwise instead of table-driven: 1 KiB less flash, and a
+full 256 KiB dump costs well under a second of CPU at 16 MHz, far below what USB output takes.
+
+### Platform
+
+**D-CLOCK: HSI16 straight to SYSCLK, 16 MHz, no PLL.** The spec leaves core clock free but requires bounded waits
+and no crystal. HSI16 needs one ready wait; a PLL adds a lock wait, a configuration to get wrong and a flash latency
+that must be raised first. 16 MHz is ample for USB FS, 50 kHz bit-banging and hex output. Flash latency is set to 4
+wait states before the switch (safe for whatever clock the updater left). Voltage range 1 is then set explicitly
+(the 48 MHz USB clock needs it) and only after it has settled does latency come down to 1 (0 would be legal at
+16 MHz in range 1; 1 leaves margin for HSI16 tolerance). The review caught that an earlier version lowered the
+latency first, which would have been too few wait states had the updater left range 2.
+
+**D-EARLY-WAIT: waits before the clock is known are bounded by iteration count.** Before HSI16 runs, the core speed is
+whatever the updater left (up to 80 MHz) and no timer is calibrated. Three waits (flash latency read-back, HSIRDY
+and the clock switch) use a 40,000-poll bound: at least ~2 ms at 80 MHz, at most ~60 ms at the 4 MHz reset clock. Both
+conditions normally hold within microseconds. All later waits use the SysTick time base with the spec's limits
+(100 ms for clocks).
+
+**D-TIME: SysTick for both milliseconds and microsecond delays.** The 1 kHz SysTick interrupt counts milliseconds
+(64-bit, read with interrupts masked). Delays poll the SysTick counter itself, so they also work in start-up while
+interrupts are still masked (HSI48 wait, the 50 ms USB detach, the Esc samples). No second timer peripheral to reset
+and configure; the DWT cycle counter was rejected because it needs the trace block enabled, one more dependency.
+
+**D-WDT-SPLIT: the watchdog is armed in two halves.** Start-up step 4 starts the IWDG, writes prescaler `/64` and
+reload `3999` (8.0 s at 32 kHz) and feeds, all before any clock change. The "wait up to 10 ms for the update flags"
+of failsafe.md happens after the clock set-up, where 10 ms can be measured. Until the new prescaler lands, the IWDG's
+reset defaults give 512 ms, far more than the few LSI cycles the update takes.
+
+**D-EXITS: the exits are assembly that needs no stack and no RAM.** `ik_enter_updater` and `ik_restart` mask
+interrupts, write the ownership word, word A and word B by absolute address and request a system reset through
+`AIRCR` keeping `PRIGROUP`. Every exception vector except reset, SysTick and USB points at the same code, so a fault
+with a corrupt stack pointer still reaches the updater (failsafe.md section 3). Checked in the disassembly and by
+the QEMU smoke tests.
+
+**D-RESET-ENTRY: the reset handler does not trust the updater's CPU state.** It masks interrupts, clears `BASEPRI`
+and `FAULTMASK`, sets `CONTROL` to privileged/main stack, loads MSP from the linker symbol, clears and disables every
+NVIC line, stops SysTick, clears pending SysTick/PendSV, disables the MPU and points `VTOR` at our table before
+touching RAM (platform.md step 1). If `IPSR` shows it was entered from inside an exception handler, SysTick and USB
+could never interrupt, so it enters the updater at once: visible and recoverable, where a restart would loop and
+carrying on would hang with the watchdog fed. The reference image ran after the updater's jump (hardware log), so
+this is not expected to trigger.
+
+**D-TICK-CHECK: a backstop for a dead millisecond tick.** Every deadline (USB, lease, output timeouts) runs on the
+SysTick interrupt, while the watchdog is fed from the main loop. If the interrupt never ran, the image would sit fed
+and deadline-free for good. `port_poll` counts SysTick wraps (`COUNTFLAG`) seen while the millisecond count does not
+move; after 2,000 (2 s) it enters the updater.
+
+**D-PERIPH-RESET: which peripherals are reset through RCC.** GPIOA/B/C, USB, CRS: everything the image drives. PWR
+is not reset (only VOS and USV are set, and resetting it gains nothing). The flash interface is never reset: it would
+drop the wait states under the running code. The IWDG cannot be reset by RCC (and must keep running).
+
+**D-STACK-GUARD: a 32-byte MPU no-access region below the stack.** failsafe.md asks for it (SHOULD). All eight MPU
+regions are cleared first, so nothing the updater may have configured comes back when the MPU is enabled. The stack runs
+from `0x2000FFF0` down to the guard, which sits right after `.bss`, so the whole free RAM is stack. `AT+DUMP` of our
+own RAM reads the guard bytes with the MPU briefly off (interrupts masked), so a RAM dump never faults. Division by
+zero traps (`CCR.DIV_0_TRP`) for the same reason: a bug becomes a fault, and a fault becomes the updater.
+
+**D-LOCKUP: `AT+FAILTEST=LOCKUP` sets FAULTMASK before faulting.** The spec asks for a fault with an invalid stack
+pointer "so the fault handler itself faults". Our fault handler never touches the stack, so an invalid SP alone may
+just reach the updater through path 3 and never test path 1. With FAULTMASK set the execution priority is −1, the
+fault cannot be taken, and the core locks up deterministically; the SP is made invalid as well. Only the watchdog ends
+it, which is what the test is for.
+
+**D-USB-DETACH: 50 ms with the pull-up off before USB starts.** The spec minimum is 10 ms and the real minimum is
+open; 50 ms costs nothing and gives slow hosts a clear detach.
+
+**D-ESC: Esc at reset is on, behind a build switch.** failsafe.md marks it "(decided, proposed)" and lists it as an
+open decision for the user. The image does it by default (`ESC_CHECK=1`); `make -C firmware ESC_CHECK=0` builds
+without it. Samples: 100 µs after driving row 0, then 20 ms later.
+
+**D-SW6: DIP SW6 at start-up, always on.** failsafe.md section 4b (`decided`, added in spec commit `e4bb605` while
+this work was under way, and missing from the first version until the review flagged it): matrix (6,5), row `PA15`,
+column `PC10`, the same two samples as Esc. Rows are driven one at a time so a closed switch on one row is never
+read as another position (with both rows low, DIP SW1 at (6,0) would read as Esc on column 0). `PA15`'s reset state
+is not analog but its JTDI alternate function with pull-up, so it is restored by an RCC reset of GPIOA after the
+check rather than by setting a mode. Not behind a switch: the spec decided it.
+
+### Console
+
+**D-LINE-OUT: output lines are all-or-nothing.** A line enters TinyUSB's 512-byte TX FIFO only when it fits whole
+with its CR LF; otherwise the writer keeps servicing USB until it does or the timeout (250 ms, 2 s for `AT+DUMP`)
+passes, and then drops it. So a line is never cut short, which satisfies console.md's "lines never glue together"
+without the repair rule. When USB is not configured the line is dropped at once. TinyUSB's "overwrite the FIFO when
+DTR is off" default is disabled: the console works without DTR and never silently loses queued output.
+
+**D-LINE-IN: our own 256-byte input ring.** USB input is drained into it on every poll, also while a command runs;
+when it is full further bytes are dropped (console.md: at least 128 bytes, beyond that dropped). Relying on TinyUSB's
+FIFO alone would NAK the host instead, which is a different behaviour from the one specified.
+
+**D-PARSE: interpretations where the spec is silent.** A line of spaces is ignored like an empty line; leading and
+trailing spaces of a line are ignored; `AT` followed by anything but `+` is `ERROR: unknown command`; a zero-argument
+command given `=…` is a usage error; more than 8 arguments is a usage error; pin arguments are checked before numbers
+(`ERROR: only PB9,PB8`), numbers before the lease, the lease before the idle check. `AT+HELP` starts with a line for
+`AT` itself. `AT+FAILTEST` pauses about 100 ms after `OK` (as `AT+BOOT` does) so the host sees the reply.
+
+### I²C
+
+**D-I2C-BITBANG: bit-banged, not the I2C1 peripheral.** i2c.md allows either. Its hardest rules ("wait up to 1 s on
+every stretch, never earlier"; "never clock against a held SCL"; recovery with up to 9 clocks) are direct in a
+bit-banged master and awkward with the peripheral's own stretch and timeout logic. 50 kHz is well within what a
+16 MHz core can time.
+
+**D-I2C-OD: open-drain by construction.** Each line's output data bit is 0 and its type open-drain, set before the
+mode; a bit toggles only the mode between input (released) and output (pulled low). There is no state in which the pin
+drives high, whatever the code above does.
+
+**D-I2C-BUDGET: the time budget is checked between steps, never inside a stretch.** A stretch always gets its full
+second (i2c.md); `T_op` is checked after each bit-level step, and an overrun runs recovery. A stretch past 1 s is
+treated as a held bus: both lines released, no more clocks, no recovery.
+
+### USB
+
+**D-USB-SHIM: a clean-room `stm32l4xx.h` for TinyUSB.** TinyUSB's FSDEV driver includes ST's device header for six
+symbols (IRQ type and number, register and packet-memory base addresses, the BCDR pull-up bit, NVIC enable/disable,
+barriers). `firmware/usb/stm32l4xx.h` defines exactly those from RM0394 and the ARMv7-M ARM, so no ST or ARM CMSIS
+code enters the image and TinyUSB stays unmodified. Its name is TinyUSB's choice; its first lines say it is not ST's.
+
+**D-USB-DESC: IAD-wrapped CDC-ACM, `bcdDevice` 0.01.** CDC uses two interfaces, so the device class is
+Miscellaneous/IAD and TinyUSB's CDC descriptor macro supplies the association. Bus-powered, 100 mA, no remote wake-up
+(console.md). Serial number string = the chip UID as 24 lowercase hex digits, read at enumeration, never logged.
+
+**D-LIBC: no C library.** The firmware links with `-nostdlib`; `platform/libc.c` provides the five string functions
+TinyUSB and GCC need, compiled with `-fno-builtin -fno-tree-loop-distribute-patterns` so GCC cannot turn them into
+calls to themselves. `include/libc/` holds the two headers TinyUSB includes. Smaller, and nothing third-party beyond
+TinyUSB and libgcc.
+
+### Host flasher
+
+**D-FLASH-DRY: dry run unless `--execute`.** Without the flag the flasher checks the file, prints the plan
+(firmup.md "Before sending") and lists the keyboards the OS reports; listing reads the OS registry and sends nothing
+to any device.
+
+**D-FLASH-GUARDS: two allow-lists at the transport.** Every 64-byte report passes `ik_firmup_request_allowed` (only
+Start at `08 00 84 00`, Send, End and Exit, type `00`), and the vendor report passes `ik_vendor_report_allowed` (only
+`0B 02` + 30 zeros; `0B 01` can never be sent). They sit in the macOS transport as well as in the protocol code, so a
+future caller cannot bypass them.
+
+**D-FLASH-CLASSIFY: PFU interfaces are classified per USB device.** On the development Mac a second PFU keyboard
+(`04fe:0022`) exposes a `0xFF00` interface next to its `0xFF60` one while running its application. A per-interface
+rule would have taken it for PFU's updater. A PFU device counts as the updater only if `0xFF00` is its only vendor
+page; a device with `0xFF60` is an application. More than one matching keyboard is refused (firmup.md).
+
+**D-FLASH-PRIVACY: no serial numbers or tty names in output.** macOS names CDC ports after the USB serial number, and
+ours is the chip UID; the flasher refers to the console by its USB IDs and never prints the path.
+
+**D-FLASH-494C: our keyboard firmware is entered like stock.** Added after spec commit `6371506`: for `1209:494C` the
+flasher asks the user to hold A S D F (Vial unlock) and then sends the same `0B 02` report.
+
+## Verification status
+
+| Check | Result |
+|---|---|
+| `make test` (host): image, protocol, container, console, I²C, EEPROM, failsafe vectors | 305 checks pass |
+| Independent review of the hardware-facing code | no brick risk found; one missing path (SW6) and three robustness gaps, all fixed |
+| image.md vectors 1 and 4; firmup.md vectors 1, 2, 5 (headers), 6 and the framing of 3 and 4 | pass |
+| image.md vectors 2 and 3, firmup.md 3–5 against the real files | need `IK_TEST_PROBER_IMAGE` / `IK_TEST_PFU_CONTAINER`; not run |
+| console.md, i2c.md (1–7), eeprom.md vectors on the simulated bus | pass |
+| `make qemu`: reset entry → watchdog arm → exit; fault → exit | pass |
+| Static checks of the image: vectors, no `WFI`/`WFE`, no flash key/option registers, no `0xDEADBEEF` | pass |
+| `ikflash` dry run on macOS | prints the plan; finds the attached keyboards; sends nothing |
+| Anything on the keyboard | **not done**: needs the user's OK, one feature per flash (CLAUDE.md) |
+
+## Open items
+
+1. **Check `regs.h` and the shim against RM0394 and the ARMv7-M ARM** before the first install.
+2. **Hardware runs**, in this order, each with the user's OK and a line in docs/hardware-log.md: install and console
+   (`AT`, `AT+INFO`, `AT+DUMP=08000000,8000` → `crc32=e856d4b0`); `AT+BOOT` back to stock; then the failsafe sequence
+   of failsafe.md vector 2; then the bus (`AT+SCAN`, EEPROM reads, compared with the earlier dump).
+3. The Esc-at-reset decision is still the user's (on by default here).
+4. A Linux `hidraw` transport for `ikflash` (firmup.md says macOS first, Linux too).
+5. Spec conflict for the spec writers: pins.md still lists `PA15` and `PC10` as untouched in milestone 1, while
+   failsafe.md 4b (newer) drives them in the start-up check. The code follows failsafe.md.
+6. Path 1 (watchdog → updater) relies on PFU's updater leaving `RCC_CSR` uncleared before it starts the image; that
+   is `(open)` on JIS. If it clears the flags, a hang loops image → watchdog reset → image instead of reaching the
+   updater. The `AT+FAILTEST=HANG` run will show which.

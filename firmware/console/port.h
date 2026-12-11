@@ -1,0 +1,42 @@
+/* What the console needs from the system (implemented by the firmware in main.c, by a fake in host tests). */
+#ifndef IK_PORT_H
+#define IK_PORT_H
+
+#include <stddef.h>
+#include <stdint.h>
+
+/* Queues one whole line (CR LF added) for the host, waiting at most timeout_ms for room while keeping the
+ * system serviced. All or nothing: 0 = queued, -1 = dropped. A line is never cut short. */
+int port_write_line(const char *s, size_t n, uint32_t timeout_ms);
+
+/* Waits about ms milliseconds while keeping the system serviced (USB, watchdog) and output flowing. */
+void port_sleep_ms(uint32_t ms);
+
+uint64_t port_now_ms(void);
+
+/* One volatile byte read of the chip's address space; only called for ranges the console has checked. */
+uint8_t port_read8(uint32_t addr);
+
+typedef struct {
+    const char *version;
+    uint8_t uid[12];
+    uint32_t flash_kib;
+    uint32_t vtor;
+    uint32_t rcc_csr;
+    int own_watchdog;
+    uint32_t optr, pcrop1sr, pcrop1er, wrp1ar, wrp1br;
+    uint32_t handoff_a, handoff_b;
+    uint8_t app_record[16];
+} port_info_t;
+
+void port_info(port_info_t *out);
+
+/* Never return. Called after OK has been written and about 100 ms have passed. */
+void port_enter_updater(void);
+void port_restart(void);
+
+typedef enum { FAILTEST_HANG, FAILTEST_FAULT, FAILTEST_LOCKUP, FAILTEST_USB } port_failtest_t;
+/* Called after OK has been written. HANG, FAULT and LOCKUP never return; USB returns. */
+void port_failtest(port_failtest_t which);
+
+#endif
