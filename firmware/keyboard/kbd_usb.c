@@ -12,6 +12,7 @@
 
 #include "../console/port.h"
 #include "../platform/platform.h"
+#include "../platform/regs.h"
 #include "../tide/tide.h"
 #include "debounce.h"
 #include "keyboard.h"
@@ -285,8 +286,25 @@ bool tide_port_refused(void) { return keys.ansi; }
 
 /* ------------------------------------------------------------------------------------------------ task */
 
+/* Stock's start-up pin setup that frees row 2 (PB13) before the first scan (pins.md "What stock sets up before the
+ * first scan", matrix.md "Row 2 (PB13) held low"). Candidates are tried one per build; IK_STOCK_PA13 is the first:
+ * PA13 push-pull low from start-up on, as stock holds it. */
+#ifndef IK_STOCK_PA13
+#define IK_STOCK_PA13 1
+#endif
+
+static void board_startup(void)
+{
+#if IK_STOCK_PA13
+    const ik_pin pa13 = {PERIPH_GPIOA, 13, GPIO_MODE_OUTPUT, 0, 0, GPIO_PULL_NONE, 0, 0};
+    pin_config(&pa13);
+    platform_delay_us(1000); /* let whatever it controls settle before the first scan */
+#endif
+}
+
 void keyboard_init(void)
 {
+    board_startup();
     ik_profiles_default(profiles);
     ik_keys_init(&keys);
     memset(processed, 0, sizeof processed);
