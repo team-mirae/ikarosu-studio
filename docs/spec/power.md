@@ -71,7 +71,7 @@ The battery is four AA cells `(likely: 6.00 V stands for USB, thresholds sit at 
 Single-precision arithmetic as stock's may differ from exact arithmetic by 1 cV at band edges; tests allow ±1 cV.
 
 - When: once at start-up (before Bluetooth starts), then every 30 s while VBUS is absent, and on demand (Battery
-  control, before pairing) `(decided 2026-12-11, proposed; stock measures on events and timers)`. A measurement holds
+  control, before pairing) `(decided 2026-12-11, user; stock measures on events and timers)`. A measurement holds
   the main loop for about 11 ms, which the watchdog and matrix scan tolerate; or run it as a state machine.
 - The ADC MUST be reset through RCC and calibrated once before first use (RM0394 procedure); its clock and regulator
   start-up waits are bounded like every other wait ([platform.md](platform.md#clocks)).
@@ -88,7 +88,7 @@ Single-precision arithmetic as stock's may differ from exact arithmetic by 1 cV 
 
 ## Battery display (control 9)
 
-Proposed until the LED spec exists `(proposed 2026-12-11)`: a press shows the band for 3 s on the four status LEDs,
+`(decided 2026-12-11, user)`: a press shows the band for 3 s on the four status LEDs,
 then they go dark (or back to the pattern that was running, such as ANSI mode). Full: LEDs 1–4 green; mid: 1–3
 green; low: 1–2 green; very low: LED 1 red; USB power: LEDs 1–4 blue. A fresh measurement is taken first when
 VBUS is absent.
@@ -99,7 +99,7 @@ VBUS is absent.
   pairing is asked for at or below 4.10 V, and after a low-battery timer `(stock)`.
 - **Ours** never powers down (README, differences 2 and 3). At or below 4.10 V on battery: Pair is refused
   ([bluetooth.md](bluetooth.md#controls)) with the very-low display; everything else keeps working until the
-  batteries can no longer run the board `(decided 2026-12-11, proposed)`.
+  batteries can no longer run the board `(decided 2026-12-11, user)`.
 
 ## Stock's "off" and the power button
 

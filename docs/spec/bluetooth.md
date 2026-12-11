@@ -5,8 +5,7 @@
 How the keyboard firmware drives the Bluetooth chip: the serial link to the Nordic nRF52, its framing, every command
 and event stock uses, acknowledgement and retry rules, the start-up order, where pairing data lives, and how the
 controls of [controls.md](controls.md) (BT 1–4, Pair 1–4, Pair current, Output USB, Battery) map onto the link. Battery
-measurement, `PC5` and the power switch are in [power.md](power.md). Status-LED patterns proposed here are
-placeholders until the LED spec exists.
+measurement, `PC5` and the power switch are in [power.md](power.md). Status LEDs: [below](#status-leds).
 
 Sources: PFU's stock JIS firmware B2.09, both the STM32 application and the nRF52 application in the same container
 (nRF version `0201`), read by disassembly `(stock)`; the reference project's notes and its 2026-12-01 bench
@@ -51,7 +50,7 @@ side)`. `PB6` is the only STM32 output that goes low at every stock start-up, so
 **Rule:** at start-up (step 3 below) the firmware MUST pull `PB6` low (open-drain, output bit low) for 10 ms
 (at least 1 ms, at most 20 ms) and then release it (output bit high, still open-drain, or back to reset state). It
 MUST NOT drive `PB6` low at any other time, and MUST NOT drive it high. Our images never put the nRF52 into System
-OFF, so after the first power-up with a stock-shut-down nRF52 this pulse is a no-op `(decided 2026-12-11, proposed)`.
+OFF, so after the first power-up with a stock-shut-down nRF52 this pulse is a no-op `(decided 2026-12-11, user)`.
 
 ## Where pairing data lives
 
@@ -121,7 +120,7 @@ All `(stock: both sides)`. The nRF52's HID report map, as the Bluetooth host see
 - vendor (usage page `0xFF60`, usage `0x61`): 32 bytes in and 32 out.
 
 **No NKRO over Bluetooth:** the keyboard report holds six keys. **No Vial over Bluetooth:** our firmware MUST NOT
-send type `05` and ignores inbound type `05` `(decided 2026-12-11, proposed)`.
+send type `05` and ignores inbound type `05` `(decided 2026-12-11, user)`.
 
 HID frames are fire-and-forget: no reply, no wait `(stock)`.
 
@@ -228,9 +227,9 @@ start-up:
 5. Send `04 00` (address). Repeat every 1,000 ms until the nRF52 is present, for 30 s; then every 5 s, forever. The
    nRF52's boot announcement ends this too. Keys work over USB throughout; nothing waits for Bluetooth.
 6. When present: send `03 00` (version) once, then `06 05` (mask).
-7. If the restored output ([Persistence](#persistence)) is slot `n` and the mask shows `n` paired, send `01 00 n`.
-   If slot `n` is not paired, or the output is USB, send `01 06` (the nRF52 may otherwise reconnect on its own;
-   stock disconnects a link that comes up while USB is selected) `(decided 2026-12-11, proposed)`.
+7. If the output is slot `n` (a BT key pressed before the nRF52 was present) and the mask shows `n` paired, send
+   `01 00 n`. Otherwise send `01 06`: the output starts as USB ([Persistence](#persistence)), and the nRF52 may
+   otherwise reconnect on its own (stock disconnects a link that comes up while USB is selected) `(decided)`.
 8. When the output is a slot, send the battery level once the link is connected.
 
 The firmware never waits for the nRF52 inside the watchdog-fed main loop: all of the above is a state machine
@@ -247,15 +246,15 @@ output (an all-zero report of each type it had sent), then switches.
 | Output USB | `01 06` | USB |
 | BT `n`, slot paired, already connected on `n` | nothing | slot `n` |
 | BT `n`, slot paired, otherwise | `01 00 n` | slot `n` |
-| BT `n`, slot not paired (mask bit clear, or mask unknown) | `01 06` | slot `n`, "not paired" (keys go nowhere until paired) `(proposed)` |
+| BT `n`, slot not paired (mask bit clear, or mask unknown) | `01 06` | slot `n`, "not paired" (keys go nowhere until paired) `(decided 2026-12-11, user)` |
 | Pair `n` | `01 06`, then `01 02 n`; on battery below 4.10 V refused instead (stock refuses too) | slot `n`, pairing |
 | Pair (current) | Pair `n` for the last selected slot; slot 1 if none ever | as Pair `n` |
 | Battery | nothing on the link; [power.md](power.md#battery-display) | unchanged |
 
-- **Before present:** BT `n` and Pair `n` still change the output (and the stored choice); the link command is sent
+- **Before present:** BT `n` and Pair `n` still change the output; the link command is sent
   once the nRF52 is present (step 7 above).
 - **Pairing ends** when a host connects, when another output control is used, or after 180 s without a connection
-  (then `01 06`; the output stays slot `n`, "not paired" unless the mask says otherwise) `(proposed; stock's
+  (then `01 06`; the output stays slot `n`, "not paired" unless the mask says otherwise) `(decided 2026-12-11, user; stock's
   pairing timeout is about 3 min)`. After a successful pairing, query the mask.
 - **Unpairing** has no keycode. Console only, `AT+BTUNPAIR` (below). Stock powers itself off after unpairing; ours
   does not.
@@ -267,15 +266,26 @@ output (an all-zero report of each type it had sent), then switches.
 - **Connected** while the output is USB: send `01 06` (stock does the same) `(stock)`.
 - **Disconnected** while the output is slot `n`: mark not connected; drop any report that would go out; 2 s later
   send `01 00 n` if still disconnected, then again every 30 s while the output stays `n` and the slot is paired
-  `(proposed; stock's own reconnect timing is (open))`.
+  `(decided 2026-12-11, user; stock's own reconnect timing is (open))`.
 
 ### Persistence
 
-Stock keeps the selected output in its EEPROM settings and restores it at start-up `(stock)`. Proposed for ours
-`(proposed 2026-12-11)`: the control-settings record at `0x3C00` ([keymap.md](keymap.md#storage)) gains byte 9 =
-selected output (0 USB, 1–4 slot) and byte 10 = last selected slot (0 none, 1–4); both are 0 in every record
-written so far, which means USB. Saved with the same 2 s delay as the other controls. Restoring the last explicit
-choice at power-up is not automatic switching. Until accepted: RAM only, output USB at every start.
+**Not stored** `(decided 2026-12-11, user)`: the output is RAM only, and every start-up lands on **USB**, as if
+Fn+Ctrl+0 had been pressed (step 7 sends `01 06`). A keyboard started on batteries therefore sends nothing until a
+BT key is pressed. The last selected slot (for Pair current) is RAM only too. Stock's own EEPROM bytes stay
+untouched.
+
+## Status LEDs
+
+`(decided 2026-12-11, user: Bluetooth status is blue; rapid blink while pairing)`. On the LED of the slot
+(LED `n` for slot `n`):
+
+- **Pairing** (Pair `n` until a host connects, the 180 s timeout, or another output control): blue, blinking 4 Hz
+  (125 ms on, 125 ms off).
+- **Connected** on slot `n` (each new connection while the output is `n`): blue, steady for 2 s, then dark.
+- Everything else: dark. USB has no pattern.
+- Priority: the presence patterns ([vial.md](vial.md#presence-chord)) and the battery display
+  ([power.md](power.md#battery-display-control-9)) override these; these override ANSI mode's pattern.
 
 ## Passkey entry
 
@@ -295,11 +305,11 @@ A host that asks for a passkey during pairing makes the nRF52 send `FA 03 04 05 
 Only while the output is a slot and that slot is connected; otherwise reports are dropped, never queued.
 
 - **Keyboard:** convert the NKRO state to the 6-key report: modifiers as bits; up to six non-modifier usages in press
-  order; a seventh simultaneous key is not reported until a slot frees (no error-rollover report) `(proposed)`.
+  order; a seventh simultaneous key is not reported until a slot frees (no error-rollover report) `(decided 2026-12-11, user)`.
   Send on change only. Usages above `0xFF` are never sent.
 - **Mouse:** buttons bit 0 left, 1 right, 2 middle, 3 back, 4 forward. Motion and wheel are accumulated and sent at
   most every 10 ms, each field clamped to −127…127 with the excess carried to the next frame; a button change goes
-  out at once with whatever motion is pending `(proposed)`. Scroll direction and pan as for USB
+  out at once with whatever motion is pending `(decided 2026-12-11, user)`. Scroll direction and pan as for USB
   ([controls.md](controls.md#scroll-layer)).
 - **Consumer** and **system:** the 16-bit usage on press, `00 00` on release.
 - At most one frame per type per 2 ms (UART capacity is about 11 bytes per ms).
@@ -335,7 +345,7 @@ repository); `AT+BT=<USB|1..4>`, `AT+BTPAIR=<1..4>` act exactly like the control
 
 ## Edge cases
 
-- nRF52 never present: Bluetooth controls change the output and stored choice only; nothing else breaks.
+- nRF52 never present: Bluetooth controls change the output only; nothing else breaks.
 - A frame type the parser drops (`01`–`03`, `06` from the nRF52) is counted, not fatal.
 - The nRF52 resets while we run (its boot announcement arrives unasked): treat it as a fresh start from step 6.
 - Link-state frames do not say which slot connected (`b` is stale). Like stock, ours assumes the slot of the last
