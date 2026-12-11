@@ -100,6 +100,12 @@ void port_info(port_info_t *o)
 
 uint16_t sim_matrix[7];
 void port_matrix(uint16_t rows[7]) { memcpy(rows, sim_matrix, sizeof sim_matrix); }
+void port_gpio(port_gpio_t *g)
+{
+    memset(g, 0, sizeof *g);
+    g->idr[1] = 0xDFFF;
+    g->raw[2] = 0x0002;
+}
 void port_controls(port_controls_t *c)
 {
     *c = (port_controls_t){.pads = 0x0D, .stick = 5, .profile = 2, .accel = 1, .ansi = 0, .natural_scroll = 1,

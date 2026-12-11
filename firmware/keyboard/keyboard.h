@@ -9,5 +9,6 @@ void keyboard_task(void);  /* from port_poll: matrix changes -> keys -> HID repo
 
 /* Debounced matrix, rows 0-6, bit c = column c closed (for AT+MATRIX). */
 void matrix_snapshot(uint16_t rows[7]);
+void matrix_raw(uint16_t rows[7]); /* last scan before debounce */
 
 #endif

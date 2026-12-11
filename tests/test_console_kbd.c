@@ -28,6 +28,14 @@ int main(void)
     expect1("AT+I2CLEASE=1000\r", "ERROR: unknown command", NULL);
     expect1("AT+CONTROLS\r",
             "+CONTROLS: pads=1011 stick=5 accel=1 profile=2 ansi=0 natural_scroll=1 natural_pointing=1", "OK");
+    sim_clear_output();
+    sim_type("AT+GPIO\r");
+    CHECK_EQ_U(sim_nlines, 5);
+    if (sim_nlines == 5) {
+        CHECK_STR(sim_lines[1], "+GPIO: port=B idr=dfff moder=00000000 pupdr=00000000 otyper=0000 odr=0000");
+        CHECK_STR(sim_lines[3], "+GPIO: raw r0=0000 r1=0000 r2=0002 r3=0000 r4=0000 r5=0000 r6=0000");
+        CHECK_STR(sim_lines[4], "OK");
+    }
     expect1("AT\r", "OK", NULL);
     sim_clear_output();
     TEST_DONE("test_console_kbd");

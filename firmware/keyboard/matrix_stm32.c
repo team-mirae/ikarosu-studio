@@ -23,6 +23,7 @@ static const uint8_t col_pin[DB_COLS] = {15, 14, 2, 12, 11, 10, 9, 8, 7, 6, 0, 4
 #define ROW_SETTLE_US 50u
 
 static ik_debounce db;
+static uint16_t last_raw[DB_ROWS]; /* for AT+GPIO */
 
 void matrix_init(void)
 {
@@ -58,7 +59,17 @@ void platform_tick_hook(void)
                 closed |= (uint16_t)(1u << c);
         raw[r] = closed;
     }
+    for (unsigned r = 0; r < DB_ROWS; r++)
+        last_raw[r] = raw[r];
     ik_debounce_step(&db, raw);
+}
+
+void matrix_raw(uint16_t out[DB_ROWS])
+{
+    uint32_t pm = irq_save();
+    for (unsigned r = 0; r < DB_ROWS; r++)
+        out[r] = last_raw[r];
+    irq_restore(pm);
 }
 
 void matrix_snapshot(uint16_t out[DB_ROWS])

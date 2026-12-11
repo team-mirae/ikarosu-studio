@@ -145,6 +145,21 @@ void port_info(port_info_t *o)
 
 #if IK_KEYBOARD
 void port_matrix(uint16_t rows[7]) { matrix_snapshot(rows); }
+
+void port_gpio(port_gpio_t *g)
+{
+    static const uint32_t ports[3] = {PERIPH_GPIOA, PERIPH_GPIOB, PERIPH_GPIOC};
+    uint32_t pm = irq_save(); /* the scan runs in an interrupt: between scans no row is driven */
+    for (unsigned p = 0; p < 3; p++) {
+        g->idr[p] = GPIO_IDR(ports[p]);
+        g->moder[p] = GPIO_MODER(ports[p]);
+        g->pupdr[p] = GPIO_PUPDR(ports[p]);
+        g->otyper[p] = GPIO_OTYPER(ports[p]);
+        g->odr[p] = GPIO_ODR(ports[p]);
+    }
+    irq_restore(pm);
+    matrix_raw(g->raw);
+}
 #endif
 
 void port_enter_updater(void) { ik_enter_updater(); }

@@ -42,6 +42,13 @@ typedef struct {
 } port_controls_t;
 void port_controls(port_controls_t *c);
 
+/* Read-only GPIO state for AT+GPIO (keyboard firmware only): ports A, B, C, and the last raw matrix scan. */
+typedef struct {
+    uint32_t idr[3], moder[3], pupdr[3], otyper[3], odr[3];
+    uint16_t raw[7];
+} port_gpio_t;
+void port_gpio(port_gpio_t *g);
+
 /* Never return. Called after OK has been written and about 100 ms have passed. */
 void port_enter_updater(void);
 void port_restart(void);

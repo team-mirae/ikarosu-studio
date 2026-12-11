@@ -440,6 +440,42 @@ static void cmd_matrix(const cmd_t *c, unsigned argc, char **argv)
     ok();
 }
 
+/* AT+GPIO: read-only. Input, mode, pull, type and output registers of ports A, B and C, read between matrix scans
+ * (no row is driven then), and the last raw scan before debounce. Changes nothing. */
+static void cmd_gpio(const cmd_t *c, unsigned argc, char **argv)
+{
+    (void)c, (void)argc, (void)argv;
+    port_gpio_t g;
+    port_gpio(&g);
+    ik_line l;
+    for (unsigned p = 0; p < 3; p++) {
+        lb_reset(&l);
+        lb_str(&l, "+GPIO: port=");
+        lb_char(&l, (char)('A' + p));
+        lb_str(&l, " idr=");
+        lb_hex(&l, g.idr[p], 4);
+        lb_str(&l, " moder=");
+        lb_hex(&l, g.moder[p], 8);
+        lb_str(&l, " pupdr=");
+        lb_hex(&l, g.pupdr[p], 8);
+        lb_str(&l, " otyper=");
+        lb_hex(&l, g.otyper[p], 4);
+        lb_str(&l, " odr=");
+        lb_hex(&l, g.odr[p], 4);
+        put(&l, OUT_TIMEOUT_MS);
+    }
+    lb_reset(&l);
+    lb_str(&l, "+GPIO: raw");
+    for (unsigned r = 0; r < 7; r++) {
+        lb_str(&l, " r");
+        lb_dec(&l, r);
+        lb_char(&l, '=');
+        lb_hex(&l, g.raw[r], 4);
+    }
+    put(&l, OUT_TIMEOUT_MS);
+    ok();
+}
+
 /* AT+CONTROLS (controls.md "Console"): read-only here; the setting commands come with their drivers. */
 static void cmd_controls(const cmd_t *c, unsigned argc, char **argv)
 {
@@ -511,6 +547,7 @@ static const cmd_t commands[] = {
     {"DUMP", "AT+DUMP=<addr>,<len>", "hex dump of flash, system memory or RAM, with CRC-32", cmd_dump, 2, 2},
 #if IK_CONSOLE_MATRIX
     {"MATRIX", "AT+MATRIX", "debounced matrix, one hex word per row (bit = column)", cmd_matrix, 0, 0},
+    {"GPIO", "AT+GPIO", "read-only: GPIO A/B/C registers and the last raw matrix scan", cmd_gpio, 0, 0},
     {"CONTROLS", "AT+CONTROLS", "pads, stick, accel, profile, ANSI mode, natural scroll/pointing", cmd_controls, 0, 0},
 #endif
 #if IK_CONSOLE_BUS
