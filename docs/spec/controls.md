@@ -71,7 +71,8 @@ specs exist these keys do nothing.
 On by default. Model taken from mousemaster (team-mirae/mousemaster, a TrackPoint-style driver; CC0).
 
 The stick driver turns each stick report into a **deflection** `r` (0–1): the report's movement magnitude divided by
-the stick's full-scale value, capped at 1. Full scale is calibrated per stick in the stick spec `(open)`. Direction
+the stick's full-scale value, capped at 1. Full scale is 45 counts per report, from stock's transfer function
+([stick.md](stick.md#report-rate-magnitude-deflection-and-full-scale)); a proposal to check on hardware `(decided)`. Direction
 is the report's direction. The firmware then produces cursor speed `v(r)` in counts per second and emits counts at
 1 kHz (or every USB/Bluetooth report interval), carrying the fractional remainder from tick to tick so slow motion
 is never lost.
@@ -91,7 +92,7 @@ is never lost.
 | fine exponent `a` | 2.2 | 2.2 |
 | saturation `s` | 0.75 | 0.75 |
 | boost exponent `b` | 5 | 5 |
-| top speed `M` | tuned on hardware, counts/s at level 5 `(open)` | 8,000 points/s |
+| top speed `M` | 1,200 counts/s at level 5, about stock's default top speed ([stick.md](stick.md#starting-top-speed-m-decided-proposal-tune-on-hardware)); to be tuned on hardware `(decided, proposal)` | 8,000 points/s |
 | linear gain `V_lin` | chosen so that both modes give the same speed at `r` = 0.5 `(decided)` | — |
 
 ## Scroll layer
@@ -101,6 +102,8 @@ the pointer `(decided)`:
 
 - Same deflection, curve, acceleration setting and sensitivity level as the pointer, scaled by 0.4, emitted as
   wheel (vertical) and horizontal-wheel counts with the same remainder carrying.
+  With `M` = 1,200, 0.4 means up to about 480 wheel steps/s; stock gives about 24 at its default speed (one step
+  per 50 pointer counts, ratio 0.02). The factor is to be re-tuned `(open)` ([stick.md](stick.md)).
 - Push away from you = scroll up (positive wheel); push right = scroll right. The host's natural-scrolling setting
   applies on top.
 - Entering or leaving the layer clears the remainder, so no stray step carries over. Pointer motion and scrolling

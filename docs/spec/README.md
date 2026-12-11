@@ -65,8 +65,9 @@ console with chip info, flash dump, I²C scan and EEPROM read. No keyboard funct
 | [controls.md](controls.md) | custom keycodes: output, Bluetooth, pads on/off, stick sensitivity (10 levels), pointer acceleration | written 2026-12-11 |
 | [vial.md](vial.md), [vial.json](vial.json) | Vial definition and protocol for the keyboard firmware | written 2026-12-11 |
 | [tide.md](tide.md) | bada-tide v2.1 on the keyboard firmware (ikarosu's protocol, Studio transport) | written 2026-12-11 |
+| [stick.md](stick.md) | pointing stick: `PA1` power, PS/2 link and timing, stock's init sequence, packet decode and resync, axis orientation, full scale and top speed, absent-stick handling | written 2026-12-11 |
 
-Still to write: USB HID, Bluetooth link, pointing stick, gesture pads, LEDs, battery and power button, key
+Still to write: USB HID, Bluetooth link, gesture pads, LEDs, battery and power button, key
 processing.
 
 ## Open decisions for the user
