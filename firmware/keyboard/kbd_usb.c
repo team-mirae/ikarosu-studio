@@ -690,6 +690,8 @@ void port_stick_info(port_stick_t *o)
     o->fail = ik_stick_fail_name(stick.fail);
     o->fail_byte = stick.fail_byte;
     o->last_byte = stick.last_byte;
+    o->seen = stick.seen;
+    o->seen_n = stick.seen_n;
 }
 
 static struct {

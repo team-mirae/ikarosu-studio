@@ -163,14 +163,16 @@ int main(void)
     present = true;
     run_until(now + 10000 + 1200 + 600);
     CHECK(S.state == STICK_READY);
-    /* no reply to FF: the attempt fails */
+    /* no reply to FF (seen on the JIS unit): as stock, F4 follows after 1 s and the stick is used; noted */
     answer_ff = false;
     ik_stick_reinit(&S, now);
     run_until(now + 500 + 1200 + 2);
     CHECK(S.state == STICK_RESET);
-    run_until(now + 1100);
-    CHECK(S.state == STICK_COOLDOWN || S.state == STICK_POWERING);
-    CHECK(S.fail == STICK_FAIL_NO_FA); /* the simulated stick answers FF with nothing */
+    ns = nsent;
+    run_until(now + 1001);
+    CHECK(nsent == ns + 1 && sent[ns % 64] == 0xF4);
+    run_until(now + 200);
+    CHECK(S.state == STICK_READY && S.fail == STICK_FAIL_NO_FA && S.seen_n == 1 && S.seen[0] == 0xFA);
     answer_ff = true;
     /* interrupt storm: off, absent */
     run_until(now + 3000);

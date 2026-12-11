@@ -22,8 +22,17 @@ static void drain(void)
         drained_last = b;
 }
 
+/* Diagnostics: the bytes the stick sends after FF and F4 (AT+STICKINFO). */
+static void seen(ik_stick *s, uint8_t b)
+{
+    s->last_byte = b;
+    if (s->seen_n < sizeof s->seen)
+        s->seen[s->seen_n++] = b;
+}
+
 static void power_on(ik_stick *s, uint64_t now)
 {
+    s->seen_n = 0;
     stick_hw_rx(true); /* edge interrupt armed, then power (stick.md "Ours", step 2) */
     stick_hw_power(true);
     s->err_base = stick_hw_frame_errors();
@@ -219,55 +228,46 @@ void ik_stick_step(ik_stick *s, uint64_t now, ik_stick_motion_fn motion)
             command(s, 0xFF, STICK_RESET, now);
         return;
     case STICK_RESET:
+        /* Lenient, as stock (stick.md "What stock sends": stock never checks these replies): collect what the
+         * stick sends for up to 1 s, stop early once AA and the ID byte are in, never fail on a missing reply. A
+         * failed send (no clock, no line-level ack) is still a failed attempt. DECISIONS.md D-STICK-LENIENT. */
         while (s->state == STICK_RESET && stick_hw_get(&b, &t)) {
-            s->last_byte = b;
-            if (s->step == 0) {
-                if (b == 0xFA)
-                    s->step = 1, s->t0 = now;
-                else if (b == 0xFE && resend(s, now))
-                    ;
-                else
-                    fail_attempt_why(s, now, STICK_FAIL_BAD_FA, b);
-            } else if (s->step == 1) {
-                if (b == 0xAA)
-                    s->step = 2, s->t0 = now;
-                else if (b == 0xFC)
-                    fail_attempt_why(s, now, STICK_FAIL_FC, b);
-            } else {
+            seen(s, b);
+            if (b == 0xFE && s->step == 0 && resend(s, now))
+                continue;
+            if (b == 0xFA && s->step == 0)
+                s->step = 1;
+            else if (b == 0xAA && s->step <= 1)
+                s->step = 2;
+            else if (s->step == 2) {
                 s->id = b;
                 command(s, 0xF4, STICK_ENABLE, now);
             }
         }
-        if (s->state != STICK_RESET)
-            return;
-        if (s->step == 2 && now - s->t0 > STICK_REPLY_MS) /* no ID byte: any ID is accepted */
+        if (s->state == STICK_RESET && now - s->t0 > STICK_SELFTEST_MS) {
+            if (s->step < 2)
+                s->fail = s->step == 0 ? STICK_FAIL_NO_FA : STICK_FAIL_NO_AA; /* noted, not fatal */
             command(s, 0xF4, STICK_ENABLE, now);
-        else if (now - s->t0 > (s->step == 1 ? STICK_SELFTEST_MS : STICK_REPLY_MS))
-            fail_attempt_why(s, now, s->step == 1 ? STICK_FAIL_NO_AA : STICK_FAIL_NO_FA, -1);
+        }
         return;
     case STICK_ENABLE:
-    case STICK_REENABLE: {
-        bool bad = false;
+    case STICK_REENABLE:
         while (stick_hw_get(&b, &t)) {
+            seen(s, b);
+            if (b == 0xFE && resend(s, now))
+                continue;
             if (b == 0xFA) {
                 enter(s, s->state == STICK_ENABLE ? STICK_SETTLE : STICK_READY, now);
                 s->pkt_n = 0;
                 return;
             }
-            if (b == 0xFE && resend(s, now))
-                continue;
-            bad = true; /* FC or anything else */
-            s->fail_byte = b;
-            break;
         }
-        if (bad || now - s->t0 > STICK_REPLY_MS) {
-            if (s->state == STICK_REENABLE)
-                ik_stick_reinit(s, now); /* self-reset recovery failed: full re-initialization */
-            else
-                fail_attempt_why(s, now, STICK_FAIL_ENABLE, s->fail_byte);
+        if (now - s->t0 > STICK_ENABLE_WAIT_MS) { /* no FA: carry on as stock does; packets will tell */
+            s->fail = STICK_FAIL_ENABLE;
+            enter(s, s->state == STICK_ENABLE ? STICK_SETTLE : STICK_READY, now);
+            s->pkt_n = 0;
         }
         return;
-    }
     case STICK_SETTLE:
         drain();
         if (now - s->t0 >= STICK_SETTLE_MS) {

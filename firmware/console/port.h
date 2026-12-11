@@ -50,6 +50,8 @@ typedef struct {
     unsigned edges, bytes, send_fail; /* diagnostics */
     const char *fail;
     int fail_byte, last_byte; /* -1 none */
+    const uint8_t *seen;      /* bytes after FF and F4 */
+    unsigned seen_n;
 } port_stick_t;
 void port_stick_info(port_stick_t *s); /* reading clears max_m */
 void port_stick_raw(int on);           /* start or stop capturing raw packets */

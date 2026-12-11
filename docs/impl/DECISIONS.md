@@ -426,6 +426,13 @@ case the cycle counter does not run.
 before the mouse in the shared endpoint's one-report-per-pass order, so continuous motion cannot starve them. With no
 host mounted, motion is dropped.
 
+**D-STICK-LENIENT: start-up replies are recorded, not required.** On the JIS unit the stick sends its power-on
+`AA 00`, accepts `FF` at the line level (clock and ack), and then sends nothing within the 25 ms stick.md allows
+(hardware log, diagnostic build `g36250e1`). Stock never checks these replies. So after `FF` the driver collects
+what arrives for up to 1 s, then sends `F4` and waits up to 100 ms for `FA`, and uses the stick either way. Only a
+send that fails at the line level (no clock, no ack) fails an attempt. Missing replies show as `fail=` and the bytes
+as `seen=` in `AT+STICKINFO`.
+
 **D-STICK-SCROLL: scroll factor 1/50, not 0.4.** With `M` = 1,200, controls.md's 0.4 gives up to about 480 wheel steps/s,
 which stick.md flags as far too fast. Until the user tunes it on hardware, the Scroll layer uses stock's ratio (0.02,
 about 24 steps/s at a full push, level 5). Full scale 45 and `M` = 1,200 are stick.md's starting values.

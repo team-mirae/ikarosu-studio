@@ -542,6 +542,11 @@ static void cmd_stickinfo(const cmd_t *c, unsigned argc, char **argv)
         lb_hex(&l, (uint32_t)s.last_byte, 2);
     lb_str(&l, " send_stage=");
     lb_dec(&l, s.send_fail);
+    lb_str(&l, " seen=");
+    if (!s.seen_n)
+        lb_char(&l, '-');
+    for (unsigned i = 0; i < s.seen_n; i++)
+        lb_hex(&l, s.seen[i], 2);
     put(&l, OUT_TIMEOUT_MS);
     ok();
 }

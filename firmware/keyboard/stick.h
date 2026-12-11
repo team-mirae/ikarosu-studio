@@ -57,6 +57,8 @@ typedef struct {
     uint8_t fail;      /* why the last attempt failed: STICK_FAIL_* */
     int16_t fail_byte; /* the unexpected byte, if any; -1 none */
     int16_t last_byte; /* last byte received during start-up; -1 none */
+    uint8_t seen[12];  /* bytes received after FF and F4 in the latest attempt */
+    uint8_t seen_n;
     uint32_t max_m;
     uint64_t last_pkt_t;
     uint16_t intervals[16];
@@ -92,6 +94,7 @@ const char *ik_stick_fail_name(unsigned f);
 #define STICK_REPLY_MS 25u
 #define STICK_SELFTEST_MS 1000u
 #define STICK_SETTLE_MS 100u
+#define STICK_ENABLE_WAIT_MS 100u
 #define STICK_COOLDOWN_MS 500u
 #define STICK_RETRY_MS 10000u
 #define STICK_ATTEMPTS 3u
