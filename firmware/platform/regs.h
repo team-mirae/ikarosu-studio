@@ -175,6 +175,7 @@
 #define GPIO_PULL_DOWN      2u
 
 /* ---- Interrupt numbers (RM0394, NVIC chapter: STM32L43x vector table) ---- */
+#define IRQ_EXTI9_5         23u                /* EXTI lines 5-9: the stick's PS/2 clock (PB5) */
 #define IRQ_USB_FS          67u
 #define IRQ_COUNT           85u                /* table sized for every L4x1-L4x6 line; unused ones fail safe */
 

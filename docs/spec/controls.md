@@ -157,7 +157,8 @@ release (macOS reads an NKRO report in usage order). This also holds for any key
 
 ## Persistence
 
-The pad flags, the sensitivity level and the acceleration flag survive power cycles, in the settings record at EEPROM `0x3C00`
+The pad flags, the sensitivity level, the acceleration flag and each profile's natural scrolling and natural
+pointing flags `(decided 2026-12-11, user)` survive power cycles, in the settings record at EEPROM `0x3C00`
 ([keymap.md](keymap.md#storage)). A changed setting is saved no sooner than 2 s after the last change, so stepping
 through levels costs one write.
 

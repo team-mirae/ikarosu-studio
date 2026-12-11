@@ -147,8 +147,10 @@ numbering, translation or factory-keymap question.
   the newer slot, the previous copy, in charge. Chunks of at most 16 bytes, never crossing a 16-byte boundary
   ([eeprom.md](eeprom.md#writing-keyboard-firmware-only)).
 - **Control settings** ([controls.md](controls.md)): a 16-byte record at `0x3C00` (unchanged): `49 4b 53 31`
-  (`IKS1`), pad flags (bit 0 Side Left … bit 3 Side Right), stick level, acceleration flag, 8 zero bytes, then an
-  8-bit sum of the first 15 bytes. Missing or bad record → defaults, no write until a setting changes.
+  (`IKS1`), pad flags (bit 0 Side Left … bit 3 Side Right), stick level, acceleration flag, natural scrolling
+  (bit `p` = profile `p + 1`), natural pointing (same bits), 6 zero bytes, then an 8-bit sum of the first 15 bytes
+  `(decided 2026-12-11, user: natural options remembered per profile)`. Missing or bad record → defaults, no write
+  until a setting changes.
 - **Before the first write ever:** two fresh full EEPROM dumps that match, kept outside the repository, and the
   user's OK (CAUTION.md). Both given 2026-12-11; saving is on from that build.
 - A save takes about 1.2 s (62 chunks at the bus's 50 kHz, each with its write cycle and read-back); key reports

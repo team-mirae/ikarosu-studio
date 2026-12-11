@@ -106,6 +106,23 @@ void port_gpio(port_gpio_t *g)
     g->idr[1] = 0xDFFF;
     g->raw[2] = 0x0002;
 }
+void port_stick_info(port_stick_t *s)
+{
+    *s = (port_stick_t){.state = "ready", .id = 0, .attempts = 0, .packets = 12, .dropped = 1, .errors = 0,
+                        .interval_ms = 10, .max_m = 44};
+}
+static int sim_raw_left;
+void port_stick_raw(int on) { sim_raw_left = on ? 2 : 0; }
+int port_stick_raw_get(int *dx, int *dy)
+{
+    if (!sim_raw_left)
+        return 0;
+    sim_raw_left--;
+    *dx = -5, *dy = 5;
+    return 1;
+}
+void port_stick_reset(void) {}
+
 void port_controls(port_controls_t *c)
 {
     *c = (port_controls_t){.pads = 0x0D, .stick = 5, .profile = 2, .accel = 1, .ansi = 0, .natural_scroll = 1,

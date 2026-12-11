@@ -6,8 +6,9 @@
 the sibling of [ikarosu](https://github.com/team-mirae/ikarosu) for the HHKB Professional HYBRID.
 
 **Status:** in progress. The clean-room keyboard firmware (`firmware/`, `make both`) types, with profiles, ANSI mode,
-NKRO, bada-tide and Vial; keymaps are saved to the EEPROM. Pointing stick, gesture pads and Bluetooth are not done
-yet. Plan in [REENGINEER.md](REENGINEER.md); every install in [docs/hardware-log.md](docs/hardware-log.md).
+NKRO, bada-tide and Vial; keymaps and control settings (including natural scrolling/pointing per profile) are saved
+to the EEPROM. The pointing-stick driver is written and host-tested, not yet tried on the keyboard. Gesture pads and
+Bluetooth are not done yet. Plan in [REENGINEER.md](REENGINEER.md); every install in [docs/hardware-log.md](docs/hardware-log.md).
 
 **Keymap editor:** [ikarosu.teammirae.com](https://ikarosu.teammirae.com) (ikarosu's remap app; it picks the Studio's
 board when a Studio is connected). Vial and vial.rocks work too.

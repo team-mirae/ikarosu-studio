@@ -495,6 +495,83 @@ static void cmd_gpio(const cmd_t *c, unsigned argc, char **argv)
     ok();
 }
 
+/* AT+STICKINFO (stick.md "Console"): driver state and statistics. Read-only; clears max_m. */
+static void cmd_stickinfo(const cmd_t *c, unsigned argc, char **argv)
+{
+    (void)c, (void)argc, (void)argv;
+    port_stick_t s;
+    port_stick_info(&s);
+    ik_line l;
+    lb_reset(&l);
+    lb_str(&l, "+STICKINFO: state=");
+    lb_str(&l, s.state);
+    lb_str(&l, " id=");
+    if (s.id < 0)
+        lb_char(&l, '-');
+    else
+        lb_hex(&l, (uint32_t)s.id, 2);
+    lb_str(&l, " attempts=");
+    lb_dec(&l, s.attempts);
+    lb_str(&l, " packets=");
+    lb_dec(&l, s.packets);
+    lb_str(&l, " dropped=");
+    lb_dec(&l, s.dropped);
+    lb_str(&l, " errors=");
+    lb_dec(&l, s.errors);
+    lb_str(&l, " interval_ms=");
+    lb_dec(&l, s.interval_ms);
+    lb_str(&l, " max_m=");
+    lb_dec(&l, s.max_m);
+    put(&l, OUT_TIMEOUT_MS);
+    ok();
+}
+
+static void lb_sdec(ik_line *l, int v)
+{
+    if (v < 0) {
+        lb_char(l, '-');
+        lb_dec(l, (uint32_t)-v);
+    } else {
+        lb_dec(l, (uint32_t)v);
+    }
+}
+
+/* AT+STICKRAW=<ms>: each accepted packet as +STICKRAW: <dx>,<dy> (the stick's own frame), for ms. Read-only. */
+static void cmd_stickraw(const cmd_t *c, unsigned argc, char **argv)
+{
+    (void)argc;
+    uint32_t ms;
+    if (parse_dec(argv[0], &ms) || ms < 1 || ms > 10000) {
+        usage(c);
+        return;
+    }
+    port_stick_raw(1);
+    uint64_t until = port_now_ms() + ms;
+    while (port_now_ms() < until) {
+        port_sleep_ms(1);
+        int dx, dy;
+        while (port_stick_raw_get(&dx, &dy)) {
+            ik_line l;
+            lb_reset(&l);
+            lb_str(&l, "+STICKRAW: ");
+            lb_sdec(&l, dx);
+            lb_char(&l, ',');
+            lb_sdec(&l, dy);
+            put(&l, OUT_TIMEOUT_MS);
+        }
+    }
+    port_stick_raw(0);
+    ok();
+}
+
+/* AT+STICKRESET: re-initialize the stick (power cycle). Replies at once. */
+static void cmd_stickreset(const cmd_t *c, unsigned argc, char **argv)
+{
+    (void)c, (void)argc, (void)argv;
+    port_stick_reset();
+    ok();
+}
+
 /* AT+CONTROLS (controls.md "Console"): read-only here; the setting commands come with their drivers. */
 static void cmd_controls(const cmd_t *c, unsigned argc, char **argv)
 {
@@ -652,6 +729,9 @@ static const cmd_t commands[] = {
     {"MATRIX", "AT+MATRIX", "debounced matrix, one hex word per row (bit = column)", cmd_matrix, 0, 0},
     {"GPIO", "AT+GPIO", "read-only: GPIO A/B/C registers and the last raw matrix scan", cmd_gpio, 0, 0},
     {"CONTROLS", "AT+CONTROLS", "pads, stick, accel, profile, ANSI mode, natural scroll/pointing", cmd_controls, 0, 0},
+    {"STICKINFO", "AT+STICKINFO", "pointing-stick state and statistics (clears max_m)", cmd_stickinfo, 0, 0},
+    {"STICKRAW", "AT+STICKRAW=<ms>", "print each stick packet (dx,dy) for 1-10000 ms", cmd_stickraw, 1, 1},
+    {"STICKRESET", "AT+STICKRESET", "power-cycle and re-initialize the stick", cmd_stickreset, 0, 0},
 #endif
 #if IK_CONSOLE_BUS || IK_CONSOLE_EEREAD
     {"I2CLEASE", "AT+I2CLEASE=<ms>", "lease the pad bus for ms (decimal); 0 releases", cmd_lease, 1, 1},

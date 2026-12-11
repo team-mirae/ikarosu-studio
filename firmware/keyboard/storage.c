@@ -129,3 +129,54 @@ int ik_store_save(ik_store *s, unsigned profile, const ik_keymap *km)
     s->gen[profile] = gen;
     return 0;
 }
+
+/* ------------------------------------------------------------------------------------- control settings */
+
+static const uint8_t settings_magic[4] = {'I', 'K', 'S', '1'};
+
+static void settings_bytes(const ik_settings *in, uint8_t r[IK_SETTINGS_LEN])
+{
+    memset(r, 0, IK_SETTINGS_LEN);
+    memcpy(r, settings_magic, 4);
+    r[4] = in->pads & 0x0Fu;
+    r[5] = in->stick;
+    r[6] = in->accel ? 1u : 0u;
+    r[7] = in->natural_scroll & 0x0Fu;
+    r[8] = in->natural_point & 0x0Fu;
+    uint8_t sum = 0;
+    for (unsigned i = 0; i < IK_SETTINGS_LEN - 1u; i++)
+        sum = (uint8_t)(sum + r[i]);
+    r[15] = sum;
+}
+
+int ik_settings_load(ik_settings *out)
+{
+    uint8_t r[IK_SETTINGS_LEN];
+    if (read_all(IK_SETTINGS_ADDR, r, sizeof r))
+        return -1;
+    uint8_t sum = 0;
+    for (unsigned i = 0; i < IK_SETTINGS_LEN - 1u; i++)
+        sum = (uint8_t)(sum + r[i]);
+    if (memcmp(r, settings_magic, 4) != 0 || sum != r[15] || r[4] > 0x0Fu || r[5] < 1 || r[5] > 10 || r[6] > 1 ||
+        r[7] > 0x0Fu || r[8] > 0x0Fu)
+        return 1;
+    for (unsigned i = 9; i < 15; i++)
+        if (r[i])
+            return 1;
+    out->pads = r[4];
+    out->stick = r[5];
+    out->accel = r[6] != 0;
+    out->natural_scroll = r[7];
+    out->natural_point = r[8];
+    return 0;
+}
+
+int ik_settings_save(const ik_settings *in)
+{
+    uint8_t r[IK_SETTINGS_LEN], check[IK_SETTINGS_LEN];
+    settings_bytes(in, r);
+    if (write_all(IK_SETTINGS_ADDR, r, sizeof r) || read_all(IK_SETTINGS_ADDR, check, sizeof check) ||
+        memcmp(r, check, sizeof r) != 0)
+        return -1;
+    return 0;
+}

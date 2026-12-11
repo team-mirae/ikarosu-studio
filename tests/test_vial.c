@@ -24,7 +24,7 @@ int ee_read(uint16_t a, uint8_t *b, unsigned n)
 int ee_write(uint16_t a, const uint8_t *b, unsigned n)
 {
     CHECK(n <= IK_WRITE_CHUNK && (a % IK_WRITE_CHUNK) + n <= IK_WRITE_CHUNK); /* never crosses 16 bytes */
-    CHECK(a >= IK_STORE_BASE && a + n <= IK_STORE_END);                       /* never outside our area */
+    CHECK(a >= IK_SETTINGS_ADDR && a + n <= IK_STORE_END);                    /* never outside our area */
     if (ee_fail_after >= 0 && (int)ee_writes >= ee_fail_after)
         return -1;
     ee_writes++;
@@ -291,8 +291,33 @@ static void storage(void)
         CHECK(ee[a] == 0);
 }
 
+static void settings(void)
+{
+    ik_settings in = {0x0B, 7, false, 0x05, 0x02}, out = {0};
+    memset(ee, 0, sizeof ee);
+    /* blank: missing, no write */
+    CHECK(ik_settings_load(&out) == 1 && out.stick == 0);
+    CHECK(ik_settings_save(&in) == 0);
+    CHECK(memcmp(&ee[IK_SETTINGS_ADDR], "IKS1", 4) == 0);
+    CHECK(ee[IK_SETTINGS_ADDR + 7] == 0x05 && ee[IK_SETTINGS_ADDR + 8] == 0x02);
+    CHECK(ik_settings_load(&out) == 0);
+    CHECK(out.pads == 0x0B && out.stick == 7 && !out.accel && out.natural_scroll == 0x05 && out.natural_point == 0x02);
+    /* a bad sum or an out-of-range field is a missing record */
+    ee[IK_SETTINGS_ADDR + 15] ^= 1;
+    CHECK(ik_settings_load(&out) == 1);
+    in.stick = 10;
+    CHECK(ik_settings_save(&in) == 0 && ik_settings_load(&out) == 0 && out.stick == 10);
+    ee[IK_SETTINGS_ADDR + 5] = 11, ee[IK_SETTINGS_ADDR + 15]++;
+    CHECK(ik_settings_load(&out) == 1);
+    /* nothing outside the record */
+    for (unsigned a = 0; a < sizeof ee; a++)
+        if (a < IK_SETTINGS_ADDR || a >= IK_SETTINGS_ADDR + IK_SETTINGS_LEN)
+            CHECK(ee[a] == 0);
+}
+
 int main(void)
 {
+    settings();
     vectors();
     gate();
     sw1();

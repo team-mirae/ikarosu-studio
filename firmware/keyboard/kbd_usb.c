@@ -3,7 +3,7 @@
  *
  * Interfaces (DECISIONS.md, D-HID):
  *   0    HID keyboard, boot subclass: NKRO bitmap in report protocol, the 8-byte boot report in boot protocol
- *   1    HID with report IDs: 1 mouse (thumb buttons), 2 consumer control, 3 system control
+ *   1    HID with report IDs: 1 mouse (thumb buttons, pointing stick), 2 consumer control, 3 system control
  *   2    HID vendor (usage page 0xFF00, 64-byte in/out): bada-tide v2.1 (docs/spec/tide.md)
  *   3,4  CDC-ACM diagnostic console, only when DIP SW2 was ON at start-up
  * Vial's raw HID interface (vial.md) comes with the Vial flash.
@@ -19,7 +19,9 @@
 #include "keymap.h"
 #include "keys.h"
 #include "leds.h"
+#include "pointer.h"
 #include "presence.h"
+#include "stick.h"
 #include "storage.h"
 #include "../vial/vial.h"
 #include "../console/console.h"
@@ -214,6 +216,7 @@ static uint64_t changed_at;
 #define IK_EEPROM_WRITES 1 /* user's OK 2026-12-11, after two matching dumps (CAUTION.md) */
 #endif
 #define SAVE_DELAY_MS 500u
+#define SETTINGS_DELAY_MS 2000u /* controls.md "Persistence": stepping through levels costs one write */
 #define WP_PIN 7u /* PB7, EEPROM write protect (eeprom.md "Writing") */
 
 static struct {
@@ -229,6 +232,33 @@ void ik_ee_wp_low(int low)
     pin_config(&p);
 }
 static ik_keys keys;
+
+/* Pointing stick (stick.md) and pointer motion (controls.md). Full scale 45 counts/report and M = 1,200 counts/s are
+ * the spec's starting values; the scroll factor is stock's 1/50 instead of controls.md's 0.4 (DECISIONS.md
+ * D-STICK-SCROLL). */
+void ps2_init(void);
+static ik_stick stick;
+static ik_pointer pointer;
+static bool stick_started;
+static const ik_pointer_params pointer_params = {45, 1200, 1, 50, 15};
+
+static ik_pointer_cfg pointer_cfg(void)
+{
+    const ik_pointer_cfg c = {
+        keys.stick, keys.accel, keys.layer_count[2] > 0, /* Scroll layer: layer 2 active */
+        (keys.natural_scroll >> keys.profile) & 1u, (keys.natural_point >> keys.profile) & 1u,
+    };
+    return c;
+}
+
+static void on_motion(int32_t x, int32_t y, uint64_t now)
+{
+    const ik_pointer_cfg c = pointer_cfg();
+    ik_pointer_input(&pointer, &c, x, y, now);
+}
+static ik_settings settings_saved; /* what the EEPROM holds (or the defaults while it holds nothing) */
+static ik_settings settings_seen;  /* the state at the last pass, to time the save from the last change */
+static uint64_t settings_changed_at;
 static uint16_t processed[DB_ROWS];
 static bool was_mounted;
 
@@ -363,6 +393,9 @@ void keyboard_init(void)
     memset(processed, 0, sizeof processed);
     tide_init();
     matrix_init();
+    ps2_init(); /* stick unpowered, lines released; started from the keyboard task */
+    ik_stick_init(&stick);
+    ik_pointer_init(&pointer, &pointer_params);
 }
 
 static void process_matrix(void)
@@ -435,20 +468,12 @@ static void send_keyboard(void)
     }
 }
 
-/* One report per call on the shared interface: the endpoint carries one transfer at a time. */
+/* One report per call on the shared interface: the endpoint carries one transfer at a time. Consumer and system
+ * changes go first (rare), then the mouse: buttons and the stick's motion for the time since the last report. */
 static void send_extra(void)
 {
     if (!tud_hid_n_ready(HID_EXTRA))
         return;
-    uint8_t buttons = ik_keys_buttons(&keys);
-    if (owed.mouse || buttons != sent.buttons) {
-        const uint8_t m[5] = {buttons, 0, 0, 0, 0}; /* buttons, x, y, wheel, pan */
-        if (tud_hid_n_report(HID_EXTRA, RID_MOUSE, m, sizeof m)) {
-            sent.buttons = buttons;
-            owed.mouse = false;
-        }
-        return;
-    }
     if (owed.consumer || keys.consumer != sent.consumer) {
         const uint16_t u = keys.consumer;
         if (tud_hid_n_report(HID_EXTRA, RID_CONSUMER, &u, sizeof u)) {
@@ -462,6 +487,18 @@ static void send_extra(void)
         if (tud_hid_n_report(HID_EXTRA, RID_SYSTEM, &v, sizeof v)) {
             sent.system = v;
             owed.system = false;
+        }
+        return;
+    }
+    uint8_t buttons = ik_keys_buttons(&keys);
+    const ik_pointer_cfg c = pointer_cfg();
+    ik_pointer_out o;
+    bool moved = ik_pointer_tick(&pointer, &c, platform_now_ms(), &o);
+    if (owed.mouse || buttons != sent.buttons || moved) {
+        const uint8_t m[5] = {buttons, (uint8_t)o.x, (uint8_t)o.y, (uint8_t)o.wheel, (uint8_t)o.pan};
+        if (tud_hid_n_report(HID_EXTRA, RID_MOUSE, m, sizeof m)) {
+            sent.buttons = buttons;
+            owed.mouse = false;
         }
     }
 }
@@ -505,6 +542,57 @@ static void vial_task(void)
         vial_io.reply = false;
 }
 
+static ik_settings settings_now(void)
+{
+    const ik_settings c = {keys.pads, keys.stick, keys.accel, keys.natural_scroll, keys.natural_point};
+    return c;
+}
+
+static bool settings_equal(const ik_settings *a, const ik_settings *b)
+{
+    return a->pads == b->pads && a->stick == b->stick && a->accel == b->accel &&
+           a->natural_scroll == b->natural_scroll && a->natural_point == b->natural_point;
+}
+
+static void settings_load(void)
+{
+    ik_settings st;
+    if (ik_settings_load(&st) == 0) {
+        keys.pads = st.pads;
+        keys.stick = st.stick;
+        keys.accel = st.accel;
+        keys.natural_scroll = st.natural_scroll;
+        keys.natural_point = st.natural_point;
+    }
+    settings_saved = settings_seen = settings_now(); /* missing record: defaults, no write until a change */
+}
+
+/* Writes the control settings 2 s after the last change (controls.md "Persistence"). */
+static void settings_task(void)
+{
+    ik_settings now = settings_now();
+    if (!settings_equal(&now, &settings_seen)) {
+        settings_seen = now;
+        settings_changed_at = platform_now_ms();
+    }
+    if (settings_equal(&now, &settings_saved) || platform_now_ms() - settings_changed_at < SETTINGS_DELAY_MS)
+        return;
+    if (console_lease_remaining_ms() || ik_i2c_in_use())
+        return;
+#if IK_EEPROM_WRITES
+    if (ik_ee_stopped())
+        return;
+    if (ik_settings_save(&now) == 0) {
+        save_stats.saves++;
+        save_stats.last = IK_EE_OK;
+    } else {
+        save_stats.failures++;
+        save_stats.last = ik_ee_stopped() ? ik_ee_stop_reason() : IK_EE_VERIFY;
+    }
+#endif
+    settings_saved = now; /* one attempt per change, so a failing part is not written in a loop */
+}
+
 /* Saves changed profiles 500 ms after the last change (keymap.md "Storage"). With writes off the change stays in
  * RAM until power-off. */
 static void save_task(void)
@@ -542,8 +630,15 @@ void keyboard_task(void)
     if (!loaded && !ik_i2c_in_use()) {
         loaded = true;
         ik_store_load(&store, profiles); /* stored profiles over the built-in ones */
+        settings_load();
     }
     process_matrix();
+    uint64_t now = platform_now_ms();
+    if (!stick_started) { /* USB and the watchdog are up by the first keyboard pass (stick.md "Ours", step 2) */
+        stick_started = true;
+        ik_stick_start(&stick, now);
+    }
+    ik_stick_step(&stick, now, on_motion);
     leds_task(platform_now_ms(), presence_led_mode(keys.ansi));
     bool mounted = tud_mounted();
     if (mounted && !was_mounted)
@@ -559,6 +654,9 @@ void keyboard_task(void)
         tide_task();
         vial_task();
         save_task();
+        settings_task();
+    } else {
+        ik_pointer_stop(&pointer); /* no host to take motion: nothing accumulates (stick.md "Sleep, suspend") */
     }
     busy = false;
 }
@@ -573,6 +671,51 @@ void port_controls(port_controls_t *c)
     c->natural_scroll = (keys.natural_scroll >> keys.profile) & 1u;
     c->natural_pointing = (keys.natural_point >> keys.profile) & 1u;
 }
+
+/* AT+STICKINFO, AT+STICKRAW, AT+STICKRESET (stick.md "Console") */
+void port_stick_info(port_stick_t *o)
+{
+    o->state = ik_stick_state_name(stick.state);
+    o->id = stick.id;
+    o->attempts = stick.total_attempts;
+    o->packets = stick.packets;
+    o->dropped = stick.dropped;
+    o->errors = stick_hw_frame_errors();
+    o->interval_ms = ik_stick_interval_ms(&stick);
+    o->max_m = stick.max_m;
+    stick.max_m = 0;
+}
+
+static struct {
+    int16_t dx[32], dy[32];
+    unsigned head, tail;
+} raw;
+
+static void raw_hook(int32_t dx, int32_t dy)
+{
+    unsigned next = (raw.head + 1u) % 32u;
+    if (next == raw.tail)
+        return; /* full: dropped */
+    raw.dx[raw.head] = (int16_t)dx, raw.dy[raw.head] = (int16_t)dy;
+    raw.head = next;
+}
+
+void port_stick_raw(int on)
+{
+    raw.head = raw.tail = 0;
+    ik_stick_raw_hook = on ? raw_hook : 0;
+}
+
+int port_stick_raw_get(int *dx, int *dy)
+{
+    if (raw.tail == raw.head)
+        return 0;
+    *dx = raw.dx[raw.tail], *dy = raw.dy[raw.tail];
+    raw.tail = (raw.tail + 1u) % 32u;
+    return 1;
+}
+
+void port_stick_reset(void) { ik_stick_reinit(&stick, platform_now_ms()); }
 
 /* AT+STORE (console.md) */
 void port_store(port_store_t *o)

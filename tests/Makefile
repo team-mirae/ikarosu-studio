@@ -8,7 +8,7 @@ FW      := ../firmware
 
 HDRS  := $(wildcard *.h $(H)/*.h $(C)/*.h $(FW)/*/*.h)
 
-TESTS := test_image test_firmup test_console test_failsafe test_keyboard test_console_kbd test_crypto test_vial test_eeprom tide
+TESTS := test_image test_firmup test_console test_failsafe test_keyboard test_console_kbd test_crypto test_vial test_eeprom test_pointer test_stick tide
 
 all: $(addprefix run-,$(TESTS))
 
@@ -40,6 +40,12 @@ $(B)/test_crypto: test_crypto.c $(FW)/tide/crypto.c $(HDRS) | $(B)
 	$(CC) $(CFLAGS) -o $@ $(filter %.c,$^)
 
 $(B)/tide_cli: tide_cli.c $(FW)/tide/tide.c $(FW)/tide/crypto.c $(HDRS) | $(B)
+	$(CC) $(CFLAGS) -o $@ $(filter %.c,$^)
+
+$(B)/test_pointer: test_pointer.c $(FW)/keyboard/pointer.c $(HDRS) $(FW)/keyboard/curve_table.h | $(B)
+	$(CC) $(CFLAGS) -o $@ $(filter %.c,$^) -lm
+
+$(B)/test_stick: test_stick.c $(FW)/keyboard/stick.c $(FW)/keyboard/pointer.c $(HDRS) $(FW)/keyboard/curve_table.h | $(B)
 	$(CC) $(CFLAGS) -o $@ $(filter %.c,$^)
 
 run-tide: $(B)/tide_cli tide_harness.py

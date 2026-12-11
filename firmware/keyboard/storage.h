@@ -40,4 +40,27 @@ void ik_store_load(ik_store *s, ik_keymap profiles[4]);
  * remains valid). */
 int ik_store_save(ik_store *s, unsigned profile, const ik_keymap *km);
 
+/*
+ * Control settings record, 16 bytes at IK_SETTINGS_ADDR (controls.md "Persistence", keymap.md "Storage"):
+ *   +0 "IKS1"  +4 pad flags (bits 0-3)  +5 stick level (1-10)  +6 acceleration (0/1)
+ *   +7 natural scrolling, bit p = profile p+1  +8 natural pointing, bit p = profile p+1  +9..+14 zero
+ *   +15 8-bit sum of bytes 0-14
+ * One 16-byte aligned chunk, so one EEPROM page write.
+ */
+#define IK_SETTINGS_ADDR 0x3C00u
+#define IK_SETTINGS_LEN 16u
+
+typedef struct {
+    uint8_t pads;           /* bit 0 SL, 1 FL, 2 FR, 3 SR */
+    uint8_t stick;          /* 1-10 */
+    bool accel;
+    uint8_t natural_scroll; /* bit p: profile p */
+    uint8_t natural_point;  /* bit p: profile p */
+} ik_settings;
+
+/* 0 = loaded into *out; 1 = missing or bad record (out untouched); -1 = the EEPROM could not be read. */
+int ik_settings_load(ik_settings *out);
+/* 0 = written and read back equal; -1 = failed. */
+int ik_settings_save(const ik_settings *in);
+
 #endif

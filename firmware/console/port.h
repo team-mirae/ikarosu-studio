@@ -42,6 +42,17 @@ typedef struct {
 } port_controls_t;
 void port_controls(port_controls_t *c);
 
+/* Pointing stick (keyboard firmware only; stick.md "Console"). */
+typedef struct {
+    const char *state;
+    int id; /* -1 unknown */
+    unsigned attempts, packets, dropped, errors, interval_ms, max_m;
+} port_stick_t;
+void port_stick_info(port_stick_t *s); /* reading clears max_m */
+void port_stick_raw(int on);           /* start or stop capturing raw packets */
+int port_stick_raw_get(int *dx, int *dy); /* 1 = one captured packet returned */
+void port_stick_reset(void);           /* re-initialization: drives PA1 and the PS/2 lines */
+
 /* Read-only GPIO state for AT+GPIO (keyboard firmware only): ports A, B, C, and the last raw matrix scan. */
 typedef struct {
     uint32_t idr[3], moder[3], pupdr[3], otyper[3], odr[3];

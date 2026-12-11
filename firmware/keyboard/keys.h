@@ -56,7 +56,7 @@ typedef struct {
     unsigned q_head, q_n;
     uint8_t last[KB_NKRO_REPORT_LEN]; /* state after the last queued report */
 
-    /* controls (controls.md), RAM only in this build */
+    /* controls (controls.md); all but profile and ansi are saved in the EEPROM settings record */
     uint8_t profile;        /* 0-3 */
     bool ansi;              /* ANSI compatibility mode */
     uint8_t natural_scroll; /* bit p: natural scrolling in profile p */
