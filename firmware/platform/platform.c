@@ -65,7 +65,13 @@ static void rcc_pulse_reset(volatile uint32_t *rstr, uint32_t bit)
 
 /* ------------------------------------------------------------------------------------------------- time */
 
-void SysTick_Handler(void) { ms_count++; }
+__attribute__((weak)) void platform_tick_hook(void) {}
+
+void SysTick_Handler(void)
+{
+    ms_count++;
+    platform_tick_hook();
+}
 
 /* Backstop for a start in which SysTick can never interrupt (DECISIONS.md, D-TICK-CHECK): if the counter has
  * wrapped 2,000 times (2 s) while the millisecond count has not moved, time is dead and every deadline with it. */
@@ -200,6 +206,9 @@ static int clocks_init(void)
     SYST_RVR = TICKS_PER_MS - 1u;
     SYST_CVR = 0;
     SYST_CSR = SYST_CSR_CLKSOURCE | SYST_CSR_TICKINT | SYST_CSR_ENABLE;
+    /* SysTick at the lowest priority, so USB (priority 0) always preempts work done in the tick (the matrix
+     * scan of the keyboard firmware). */
+    SCB_SHPR3 = (SCB_SHPR3 & 0x00FFFFFFu) | 0xF0000000u;
 
     /* Voltage range 1 (needed for the 48 MHz USB clock) before the wait states come down: in range 2, 16 MHz
      * would need more than one. Then VDDUSB valid. */
@@ -267,6 +276,8 @@ static bool sample(uint32_t row_port, unsigned row_pin, uint32_t col_port, unsig
  * SW6 = (6,5): row 6 PA15, column 5 PC10 (failsafe.md section 4b, matrix.md "DIP switches"). */
 __attribute__((unused)) static bool esc_closed(void) { return sample(PERIPH_GPIOB, 15, PERIPH_GPIOC, 15); }
 static bool sw6_closed(void) { return sample(PERIPH_GPIOA, 15, PERIPH_GPIOC, 10); }
+/* SW2 = (6,1): row 6 PA15, column 1 PC14 (matrix.md "DIP switches"); only the keyboard firmware uses it. */
+static bool sw2_closed(void) { return sample(PERIPH_GPIOA, 15, PERIPH_GPIOC, 14); }
 
 static void startup_switch_check(void)
 {
@@ -275,11 +286,13 @@ static void startup_switch_check(void)
     esc1 = esc_closed();
 #endif
     bool sw6_1 = sw6_closed();
+    bool sw2_1 = sw2_closed();
     platform_delay_us(20000); /* samples at least 20 ms apart */
 #if IK_ESC_CHECK
     esc2 = esc_closed();
 #endif
     bool sw6_2 = sw6_closed();
+    g_boot.sw2 = sw2_1 && sw2_closed(); /* both samples must agree */
     rcc_pulse_reset(&RCC_AHB2RSTR, RCC_AHB2_GPIOA); /* PA15 back to its reset state */
     if (ik_startup_enter_updater(esc1, esc2, sw6_1, sw6_2))
         ik_enter_updater();

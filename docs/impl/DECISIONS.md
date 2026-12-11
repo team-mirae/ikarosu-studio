@@ -244,6 +244,58 @@ ours is the chip UID; the flasher refers to the console by its USB IDs and never
 **D-FLASH-494C: our keyboard firmware is entered like stock.** Added after spec commit `6371506`: for `1209:494C` the
 flasher asks the user to hold A S D F (Vial unlock) and then sends the same `0B 02` report.
 
+## Keyboard firmware, first flash (typing over USB)
+
+Added 2026-12-11 at the user's request after the diagnostic image installed. Read for it: `docs/spec/matrix.md`,
+`keymap.md`, `controls.md`, `vial.md` and `vial.json` (its keys only), at commit `e7718a6`, and TinyUSB's HID class.
+The USB HID and key-processing specs are still to be written, so the choices below are this implementer's, made
+from keymap.md's "QMK semantics" note and the USB HID specification, and are open to revision when those specs land.
+
+**D-KBD-SCOPE: one feature per flash: typing.** This image (`1209:494C`, `make -C firmware KBD=1`) has the matrix
+scan and debounce, the default keymap with its four layers, and USB HID keyboard, consumer, system and mouse-button
+reports. Not yet: Vial (and with it the `0B 02` route and the presence chord), loading the keymap from the EEPROM,
+Bluetooth, pointing stick, gesture pads, LEDs, controls. The built-in default keymap is keymap.md's tables
+verbatim; a host test parses the four tables out of keymap.md and compares all 480 entries with the firmware's.
+
+**D-MATRIX-ISR: the scan runs in the 1 kHz SysTick interrupt.** matrix.md requires a full pass at least every 1 ms.
+The main loop can be busy for seconds inside a console command, so the scan cannot live there. One pass (7 rows,
+50 µs settle each) takes about 0.4 ms of the 1 ms tick at 16 MHz. SysTick runs at the lowest priority so USB
+preempts it. Rows are driven by switching their mode between input-with-pull-up and output (output data 0,
+open-drain), so a row is never driven high; the same port's other read-modify-writes from main context run with
+interrupts masked. The main loop reads the debounced state as a snapshot and turns differences into events, so no
+event queue can overflow; a press and release both shorter than a main-loop stall would be missed, which only a
+multi-second console command can cause.
+
+**D-KEYS: QMK semantics as keymap.md says, where the spec is silent.** A press resolves to the highest active
+layer's non-transparent entry (layer 0 always active) and is remembered; its release undoes exactly that keycode,
+whatever the layers are by then. `MO(n)` keys count, so a layer stays while any of its keys is held. Usages are
+reference-counted, so two keys sending the same usage release correctly. `0x0100`–`0x1FFF` add their modifiers
+with the key. The last consumer (or system) key pressed wins; releasing an older one leaves it. Codes with no
+function yet (mouse movement and wheel, custom `0x7E00`–`0x7E28`) do nothing. Per keymap.md layer 1, right Fn
+pressed while left Fn is held does nothing (`0000` there); left Fn under right Fn works.
+
+**D-HID: two HID interfaces, NKRO bitmap with boot fallback.** Interface 0 is a boot-subclass keyboard whose report
+protocol carries a modifier byte and a 168-bit bitmap (usages `0x00`–`0xA7`), so every key matrix.md promises
+("full n-key rollover") reaches the host, including the JIS keys International1–3 and LANG1/2. In boot protocol
+(`SET_PROTOCOL 0`, BIOS/firmware setups) it sends the standard 8-byte report, with the phantom state past six keys.
+Interface 1 carries, by report ID, the mouse (thumb buttons now, the stick later), consumer control (volume, eject,
+media) and system control (power, sleep, wake). QMK's basic codes `0xA5`–`0xBE` map to the usual HID usages.
+Reports are state-based and re-sent after (re)configuration or a protocol switch.
+
+**D-KBD-CONSOLE: SW2 adds the console; pad-bus commands stay out.** With DIP SW2 ON at start-up the configuration
+gains the CDC console (console.md), so the keyboard can be inspected and sent to the updater with `AT+BOOT`. Per
+console.md the keyboard firmware limits bus commands "to what it allows (later spec)": until that spec, none. A
+read-only `AT+MATRIX` prints the debounced matrix (matrix.md test vector 3 anticipates a console matrix watch).
+
+**D-KBD-DEADLINE: the USB deadline still counts unconditionally.** failsafe.md section 2 says keyboard images must
+count only while VBUS is present, once `PC5` is verified, and must not ship before. This build has no Bluetooth, so
+on battery it is useless anyway, and it keeps milestone 1's unconditional deadline: on battery without a host it
+enters the updater after 20 s. It is a bench build until the VBUS rule is in.
+
+**D-FLASH-KBD-ENTRY: the flasher finds our keyboard by VID:PID.** `1209:494C` is one entry whatever interfaces it
+has; to reach the updater it uses Vial's `0B 02` when the Vial interface exists, else `AT+BOOT` on the SW2 console,
+else it asks the user for Esc-at-plug-in or SW6 and waits 60 s.
+
 ## Verification status
 
 | Check | Result |
@@ -256,7 +308,10 @@ flasher asks the user to hold A S D F (Vial unlock) and then sends the same `0B 
 | `make qemu`: reset entry → watchdog arm → exit; fault → exit | pass |
 | Static checks of the image: vectors, no `WFI`/`WFE`, no flash key/option registers, no `0xDEADBEEF` | pass |
 | `ikflash` dry run on macOS | prints the plan; finds the attached keyboards; sends nothing |
-| Anything on the keyboard | **not done**: needs the user's OK, one feature per flash (CLAUDE.md) |
+| Diagnostic image on the keyboard | installed 2026-12-11; console vectors match (docs/hardware-log.md) |
+| Keyboard firmware, host: debounce, keymap (all 480 entries against keymap.md), layers, HID reports, console | pass (`test_keyboard`, `test_console_kbd`) |
+| Keyboard firmware in QEMU: start-up and exit | pass |
+| Keyboard firmware on the keyboard | not yet |
 
 ## Open items
 

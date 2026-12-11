@@ -18,6 +18,7 @@ extern int sim_nlines;
 extern int sim_host_reading;  /* 0: every write times out */
 extern int sim_last_action;   /* 1 enter updater, 2 restart, 10+n failtest n */
 void sim_clear_output(void);
+extern uint16_t sim_matrix[7]; /* what port_matrix reports */
 /* Feeds a whole input string (bytes as given) into console_rx. */
 void sim_type(const char *s);
 

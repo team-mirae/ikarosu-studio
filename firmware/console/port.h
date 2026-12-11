@@ -31,6 +31,9 @@ typedef struct {
 
 void port_info(port_info_t *out);
 
+/* Debounced matrix rows 0-6 (keyboard firmware only). */
+void port_matrix(uint16_t rows[7]);
+
 /* Never return. Called after OK has been written and about 100 ms have passed. */
 void port_enter_updater(void);
 void port_restart(void);

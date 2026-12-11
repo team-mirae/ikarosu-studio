@@ -9,6 +9,13 @@
 #include "fmt.h"
 #include "port.h"
 
+#ifndef IK_CONSOLE_BUS
+#define IK_CONSOLE_BUS 1 /* pad-bus commands; off in the keyboard firmware until its spec allows them */
+#endif
+#ifndef IK_CONSOLE_MATRIX
+#define IK_CONSOLE_MATRIX 0 /* AT+MATRIX, in images that scan the matrix */
+#endif
+
 #define OUT_TIMEOUT_MS 250u
 #define DUMP_TIMEOUT_MS 2000u
 #define MAX_ARGS 8u
@@ -86,7 +93,7 @@ static int parse_hex(const char *s, uint32_t *out)
     return 0;
 }
 
-static int parse_dec(const char *s, uint32_t *out)
+__attribute__((unused)) static int parse_dec(const char *s, uint32_t *out)
 {
     if (!*s)
         return -1;
@@ -213,6 +220,7 @@ static void cmd_dump(const cmd_t *c, unsigned argc, char **argv)
     ok();
 }
 
+#if IK_CONSOLE_BUS
 /* ----------------------------------------------------------------------------------------------- I2C bus */
 
 static uint64_t lease_until; /* port_now_ms() value at which the lease ends; 0 = none */
@@ -409,6 +417,30 @@ static void cmd_eeread(const cmd_t *c, unsigned argc, char **argv)
     ok();
 }
 
+#endif /* IK_CONSOLE_BUS */
+
+#if IK_CONSOLE_MATRIX
+/* AT+MATRIX: the debounced matrix once, one hex word per scanned row, bit c = column c closed (matrix.md test
+ * vector 3; DIP switches included). Read-only. */
+static void cmd_matrix(const cmd_t *c, unsigned argc, char **argv)
+{
+    (void)c, (void)argc, (void)argv;
+    uint16_t rows[7];
+    port_matrix(rows);
+    ik_line l;
+    lb_reset(&l);
+    lb_str(&l, "+MATRIX:");
+    for (unsigned r = 0; r < 7; r++) {
+        lb_str(&l, " r");
+        lb_dec(&l, r);
+        lb_char(&l, '=');
+        lb_hex(&l, rows[r], 4);
+    }
+    put(&l, OUT_TIMEOUT_MS);
+    ok();
+}
+#endif
+
 /* ------------------------------------------------------------------------------------------ leaving/tests */
 
 static void cmd_boot(const cmd_t *c, unsigned argc, char **argv)
@@ -450,11 +482,16 @@ static const cmd_t commands[] = {
     {"HELP", "AT+HELP", "list commands", cmd_help, 0, 0},
     {"INFO", "AT+INFO", "chip, reset and protection state", cmd_info, 0, 0},
     {"DUMP", "AT+DUMP=<addr>,<len>", "hex dump of flash, system memory or RAM, with CRC-32", cmd_dump, 2, 2},
+#if IK_CONSOLE_MATRIX
+    {"MATRIX", "AT+MATRIX", "debounced matrix, one hex word per row (bit = column)", cmd_matrix, 0, 0},
+#endif
+#if IK_CONSOLE_BUS
     {"I2CLEASE", "AT+I2CLEASE=<ms>", "lease the pad bus for ms (decimal); 0 releases", cmd_lease, 1, 1},
     {"SCAN", "AT+SCAN=PB9,PB8", "probe I2C addresses 0x08-0x77", cmd_scan, 2, 2},
     {"READ", "AT+READ=PB9,PB8,<addr>,<n>", "read n (1-20 hex) bytes from a device", cmd_read, 4, 4},
     {"WRRD", "AT+WRRD=PB9,PB8,<addr>,<reg>,<n>", "select a register, read n bytes", cmd_wrrd, 5, 5},
     {"EEREAD", "AT+EEREAD=PB9,PB8,<addr>,<off>,<n>", "2-byte memory address, read n bytes", cmd_eeread, 5, 5},
+#endif
     {"BOOT", "AT+BOOT", "enter PFU's updater", cmd_boot, 0, 0},
     {"RESET", "AT+RESET", "restart this image", cmd_reset, 0, 0},
     {"RST", "AT+RST", "restart this image", cmd_reset, 0, 0},
@@ -576,7 +613,9 @@ void console_init(void)
 {
     line_len = 0;
     line_too_long = 0;
+#if IK_CONSOLE_BUS
     lease_until = 0;
+#endif
 }
 
 void console_rx(uint8_t byte)

@@ -1,0 +1,32 @@
+/* The console as built into the keyboard firmware: AT+MATRIX present, pad-bus commands absent (console.md: the
+ * keyboard firmware limits them until its spec allows them). */
+#include "../firmware/console/console.h"
+#include "check.h"
+#include "sim.h"
+
+static void expect1(const char *in, const char *l0, const char *l1)
+{
+    sim_clear_output();
+    sim_type(in);
+    CHECK_EQ_U(sim_nlines, l1 ? 2 : 1);
+    if (sim_nlines >= 1)
+        CHECK_STR(sim_lines[0], l0);
+    if (l1 && sim_nlines >= 2)
+        CHECK_STR(sim_lines[1], l1);
+}
+
+int main(void)
+{
+    console_init();
+    sim_matrix[0] = 0x0001;           /* Esc */
+    sim_matrix[4] = (1u << 0) | (1u << 10); /* both Fn */
+    sim_matrix[6] = 0x0003;           /* DIP SW1, SW2 ON */
+    expect1("AT+MATRIX\r", "+MATRIX: r0=0001 r1=0000 r2=0000 r3=0000 r4=0401 r5=0000 r6=0003", "OK");
+    expect1("AT+MATRIX=1\r", "ERROR: usage: AT+MATRIX", NULL);
+    expect1("AT+SCAN=PB9,PB8\r", "ERROR: unknown command", NULL);
+    expect1("AT+EEREAD=PB9,PB8,54,0,1\r", "ERROR: unknown command", NULL);
+    expect1("AT+I2CLEASE=1000\r", "ERROR: unknown command", NULL);
+    expect1("AT\r", "OK", NULL);
+    sim_clear_output();
+    TEST_DONE("test_console_kbd");
+}

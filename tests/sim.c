@@ -98,6 +98,9 @@ void port_info(port_info_t *o)
     memcpy(o->app_record, rec, 16);
 }
 
+uint16_t sim_matrix[7];
+void port_matrix(uint16_t rows[7]) { memcpy(rows, sim_matrix, sizeof sim_matrix); }
+
 void port_enter_updater(void) { sim_last_action = 1; }
 void port_restart(void) { sim_last_action = 2; }
 void port_failtest(port_failtest_t w) { sim_last_action = 10 + (int)w; }

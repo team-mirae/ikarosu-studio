@@ -33,6 +33,7 @@
 #define SCB_VTOR            REG32(0xE000ED08u)
 #define SCB_AIRCR           REG32(0xE000ED0Cu)
 #define SCB_CCR             REG32(0xE000ED14u)
+#define SCB_SHPR3           REG32(0xE000ED20u) /* priorities of PendSV [23:16] and SysTick [31:24] */
 #define SCB_SHCSR           REG32(0xE000ED24u)
 #define SCB_ICSR_PENDSTCLR  (1u << 25)
 #define SCB_ICSR_PENDSVCLR  (1u << 27)

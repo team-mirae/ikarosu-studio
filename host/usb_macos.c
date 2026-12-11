@@ -34,7 +34,7 @@ const char *ik_dev_kind_name(ik_dev_kind k)
     case IK_DEV_OUR_DIAG:
         return "ikarosu-studio diagnostic image (CDC console)";
     case IK_DEV_OUR_KBD:
-        return "ikarosu-studio keyboard firmware (usage page 0xFF60)";
+        return "ikarosu-studio keyboard firmware";
     }
     return "?";
 }
@@ -126,9 +126,18 @@ static int scan_hid(IOHIDDeviceRef d, void *vctx)
     long vid, pid, loc = 0;
     if (num_prop(d, CFSTR(kIOHIDVendorIDKey), &vid) || num_prop(d, CFSTR(kIOHIDProductIDKey), &pid))
         return 0;
-    if (vid == VID_OURS && pid == PID_KBD && has_usage_page(d, UP_VENDOR)) {
-        if (c->sc->n < c->sc->max)
-            c->sc->out[c->sc->n++] = (ik_found){IK_DEV_OUR_KBD, (uint16_t)vid, (uint16_t)pid, hid_id(d)};
+    if (vid == VID_OURS && pid == PID_KBD) {
+        /* one entry per keyboard, whichever of its HID interfaces is seen first; id = the Vial interface */
+        ik_found *k = NULL;
+        for (int i = 0; i < c->sc->n; i++)
+            if (c->sc->out[i].kind == IK_DEV_OUR_KBD)
+                k = &c->sc->out[i];
+        if (!k && c->sc->n < c->sc->max) {
+            k = &c->sc->out[c->sc->n++];
+            *k = (ik_found){IK_DEV_OUR_KBD, (uint16_t)vid, (uint16_t)pid, 0, 0};
+        }
+        if (k && has_usage_page(d, UP_VENDOR))
+            k->id = hid_id(d);
         return 0;
     }
     if (vid != VID_PFU)
@@ -158,7 +167,7 @@ static void classify_pfu(pfu_ctx *c)
 {
     for (int i = 0; i < c->n; i++) {
         pfu_dev *p = &c->d[i];
-        ik_found f = {IK_DEV_STOCK, (uint16_t)p->vid, (uint16_t)p->pid, 0};
+        ik_found f = {IK_DEV_STOCK, (uint16_t)p->vid, (uint16_t)p->pid, 0, 0};
         if (p->has_ff60)
             f.id = p->id_ff60; /* an application; any 0xFF00 interface next to it is not the updater */
         else if (p->has_ff00 && !p->others)
@@ -194,7 +203,7 @@ static int each_diag_serial(serial_visit fn, void *ctx)
     while (r == 0 && (svc = IOIteratorNext(it))) {
         long vid, pid;
         if (reg_num(svc, CFSTR(kUSBVendorID), &vid) == 0 && reg_num(svc, CFSTR(kUSBProductID), &pid) == 0 &&
-            vid == VID_OURS && pid == PID_DIAG)
+            vid == VID_OURS && (pid == PID_DIAG || pid == PID_KBD))
             r = fn(svc, ctx);
         IOObjectRelease(svc);
     }
@@ -206,9 +215,21 @@ static int scan_serial(io_object_t svc, void *vctx)
 {
     scan_ctx *c = vctx;
     uint64_t id = 0;
+    long pid = 0;
     IORegistryEntryGetRegistryEntryID(svc, &id);
+    reg_num(svc, CFSTR(kUSBProductID), &pid);
+    if (pid == PID_KBD) { /* the keyboard firmware's console (DIP SW2 ON) belongs to its keyboard entry */
+        for (int i = 0; i < c->n; i++)
+            if (c->out[i].kind == IK_DEV_OUR_KBD) {
+                c->out[i].console_id = id;
+                return 0;
+            }
+        if (c->n < c->max)
+            c->out[c->n++] = (ik_found){IK_DEV_OUR_KBD, VID_OURS, PID_KBD, 0, id};
+        return 0;
+    }
     if (c->n < c->max)
-        c->out[c->n++] = (ik_found){IK_DEV_OUR_DIAG, VID_OURS, PID_DIAG, id};
+        c->out[c->n++] = (ik_found){IK_DEV_OUR_DIAG, VID_OURS, PID_DIAG, id, id};
     return 0;
 }
 

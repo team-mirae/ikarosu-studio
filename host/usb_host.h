@@ -12,13 +12,14 @@ typedef enum {
     IK_DEV_UPDATER,   /* 04fe:*, usage page 0xFF00 */
     IK_DEV_STOCK,     /* 04fe:*, usage page 0xFF60 */
     IK_DEV_OUR_DIAG,  /* 1209:494B, CDC console */
-    IK_DEV_OUR_KBD,   /* 1209:494C, usage page 0xFF60 (Vial) */
+    IK_DEV_OUR_KBD,   /* 1209:494C: id = its 0xFF60 (Vial) interface, 0 if it has none yet */
 } ik_dev_kind;
 
 typedef struct {
     ik_dev_kind kind;
     uint16_t vid, pid;
     uint64_t id;          /* OS registry ID of the matched HID interface or serial port */
+    uint64_t console_id;  /* our images: registry ID of the CDC console's serial port, 0 if none */
 } ik_found;
 
 const char *ik_dev_kind_name(ik_dev_kind k);

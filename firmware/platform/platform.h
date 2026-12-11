@@ -10,6 +10,7 @@ typedef struct {
     uint32_t rcc_csr;
     uint32_t handoff_a, handoff_b;
     bool own_watchdog;
+    bool sw2; /* DIP SW2 ON at start-up (matrix.md): the keyboard firmware adds the console */
 } ik_boot_state;
 extern ik_boot_state g_boot;
 
@@ -20,6 +21,7 @@ void platform_start(void);
 uint64_t platform_now_ms(void);        /* SysTick milliseconds; advances only with interrupts unmasked */
 void platform_delay_us(uint32_t us);   /* busy wait on the SysTick counter; works with interrupts masked */
 void platform_time_check(void);        /* from the main-loop poll: enters the updater if SysTick never ticks */
+void platform_tick_hook(void);         /* called from the 1 kHz SysTick interrupt; weak, empty by default */
 
 void platform_uid(uint8_t out[12]);
 void platform_uid_hex(char out[25]);   /* 24 lowercase hex digits and a NUL */

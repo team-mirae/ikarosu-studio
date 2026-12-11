@@ -11,6 +11,9 @@
 #include "platform/platform.h"
 #include "platform/regs.h"
 #include "tusb.h"
+#if IK_KEYBOARD
+#include "keyboard/keyboard.h"
+#endif
 
 #ifndef IK_VERSION
 #define IK_VERSION "0.1.0"
@@ -61,6 +64,9 @@ void port_poll(void)
     platform_time_check();
     if (!usb_stopped) {
         tud_task();
+#if IK_KEYBOARD
+        keyboard_task();
+#endif
         rx_drain();
         tud_cdc_write_flush();
     }
@@ -137,6 +143,10 @@ void port_info(port_info_t *o)
         o->app_record[i] = port_read8(0x08008000u + i);
 }
 
+#if IK_KEYBOARD
+void port_matrix(uint16_t rows[7]) { matrix_snapshot(rows); }
+#endif
+
 void port_enter_updater(void) { ik_enter_updater(); }
 void port_restart(void) { ik_restart(); }
 
@@ -174,6 +184,9 @@ void port_failtest(port_failtest_t which)
 int main(void)
 {
     console_init();
+#if IK_KEYBOARD
+    keyboard_init(); /* matrix pins from here on; the scan runs in the SysTick interrupt after step 8 */
+#endif
     const tusb_rhport_init_t dev = {.role = TUSB_ROLE_DEVICE, .speed = TUSB_SPEED_FULL};
     if (!tusb_init(0, &dev))
         ik_enter_updater();

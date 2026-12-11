@@ -8,7 +8,7 @@ FW      := ../firmware
 
 HDRS  := $(wildcard *.h $(H)/*.h $(C)/*.h $(FW)/*/*.h)
 
-TESTS := test_image test_firmup test_console test_failsafe
+TESTS := test_image test_firmup test_console test_failsafe test_keyboard test_console_kbd
 
 all: $(addprefix run-,$(TESTS))
 
@@ -26,6 +26,12 @@ $(B)/test_console: test_console.c sim.c $(FW)/console/console.c $(FW)/console/fm
 
 $(B)/test_failsafe: test_failsafe.c $(FW)/platform/failsafe_logic.c $(HDRS) | $(B)
 	$(CC) $(CFLAGS) -o $@ $(filter %.c,$^)
+
+$(B)/test_keyboard: test_keyboard.c $(FW)/keyboard/debounce.c $(FW)/keyboard/keymap.c $(FW)/keyboard/keys.c $(HDRS) | $(B)
+	$(CC) $(CFLAGS) -o $@ $(filter %.c,$^)
+
+$(B)/test_console_kbd: test_console_kbd.c sim.c $(FW)/console/console.c $(FW)/console/fmt.c $(FW)/i2c/i2c.c $(C)/crc32.c $(HDRS) | $(B)
+	$(CC) $(CFLAGS) -DIK_CONSOLE_BUS=0 -DIK_CONSOLE_MATRIX=1 -o $@ $(filter %.c,$^)
 
 run-%: $(B)/%
 	./$<
