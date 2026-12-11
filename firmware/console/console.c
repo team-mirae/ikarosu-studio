@@ -522,6 +522,8 @@ static void cmd_stickinfo(const cmd_t *c, unsigned argc, char **argv)
     lb_dec(&l, s.interval_ms);
     lb_str(&l, " max_m=");
     lb_dec(&l, s.max_m);
+    lb_str(&l, " taps=");
+    lb_dec(&l, s.taps);
     put(&l, OUT_TIMEOUT_MS);
     lb_reset(&l);
     lb_str(&l, "+STICKINFO: edges=");

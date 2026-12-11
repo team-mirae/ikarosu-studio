@@ -54,6 +54,8 @@ typedef struct {
 
     /* statistics (AT+STICKINFO) */
     uint32_t packets, dropped, total_attempts;
+    bool tap;            /* the stick's own button (press-to-select tap) is down */
+    uint32_t taps;       /* tap presses seen (AT+STICKINFO) */
     uint8_t fail;      /* why the last attempt failed: STICK_FAIL_* */
     int16_t fail_byte; /* the unexpected byte, if any; -1 none */
     int16_t last_byte; /* last byte received during start-up; -1 none */
@@ -82,6 +84,10 @@ const char *ik_stick_state_name(ik_stick_state st);
 
 /* Decodes a 3-byte packet into the stick's own (dx, dy). False if it fails the validity filter. */
 bool ik_stick_decode(const uint8_t p[3], int32_t *dx, int32_t *dy);
+
+/* Tap hook: the stick's own button (packet byte 0 bit 0, a press-to-select tap) went down or up. Released when the
+ * stick is powered off or re-initialized. (stick.md "The stick's own buttons", user's decision 2026-12-11.) */
+extern void (*ik_stick_tap_hook)(bool down);
 
 /* Raw packet hook for AT+STICKRAW: called with each accepted packet's (dx, dy) in the stick's frame. */
 extern void (*ik_stick_raw_hook)(int32_t dx, int32_t dy);

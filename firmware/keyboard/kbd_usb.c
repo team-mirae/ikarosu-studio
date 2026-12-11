@@ -250,6 +250,24 @@ static ik_pointer_cfg pointer_cfg(void)
     return c;
 }
 
+/* The stick's tap is the virtual key (7,7) (stick.md, matrix.md): mappable, mouse button 1 by default, middle with
+ * Fn2. */
+static void on_tap(bool down) { ik_keys_event(&keys, profiles, 7, 7, down); }
+
+/* keymap.md "Storage": a stored profile from before (7,7) existed still holds the old built-in values there. */
+static void tap_position_upgrade(void)
+{
+    static const uint16_t old[KM_LAYERS] = {0x0000, 0x0000, 0x0001, 0x0001};
+    for (unsigned p = 0; p < KB_PROFILES; p++) {
+        bool untouched = true;
+        for (unsigned l = 0; l < KM_LAYERS; l++)
+            untouched = untouched && profiles[p][l][7][7] == old[l];
+        if (store.valid[p] && untouched)
+            for (unsigned l = 0; l < KM_LAYERS; l++)
+                profiles[p][l][7][7] = defaults[p][l][7][7];
+    }
+}
+
 static void on_motion(int32_t x, int32_t y, uint64_t now)
 {
     const ik_pointer_cfg c = pointer_cfg();
@@ -394,6 +412,7 @@ void keyboard_init(void)
     matrix_init();
     ps2_init(); /* stick unpowered, lines released; started from the keyboard task */
     ik_stick_init(&stick);
+    ik_stick_tap_hook = on_tap;
     ik_pointer_init(&pointer, &pointer_params);
 }
 
@@ -629,6 +648,7 @@ void keyboard_task(void)
     if (!loaded && !ik_i2c_in_use()) {
         loaded = true;
         ik_store_load(&store, profiles); /* stored profiles over the built-in ones */
+        tap_position_upgrade();
         settings_load();
     }
     process_matrix();
@@ -691,6 +711,7 @@ void port_stick_info(port_stick_t *o)
     o->last_byte = stick.last_byte;
     o->seen = stick.seen;
     o->seen_n = stick.seen_n;
+    o->taps = stick.taps;
 }
 
 static struct {

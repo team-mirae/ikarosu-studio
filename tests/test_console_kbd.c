@@ -47,7 +47,7 @@ int main(void)
     CHECK_EQ_U(sim_nlines, 3);
     if (sim_nlines == 3) {
         CHECK_STR(sim_lines[0],
-                  "+STICKINFO: state=ready id=00 attempts=0 packets=12 dropped=1 errors=0 interval_ms=10 max_m=44");
+                  "+STICKINFO: state=ready id=00 attempts=0 packets=12 dropped=1 errors=0 interval_ms=10 max_m=44 taps=3");
         CHECK_STR(sim_lines[1], "+STICKINFO: edges=0 bytes=0 fail=- fail_byte=- last_byte=fa send_stage=0 seen=-");
         CHECK_STR(sim_lines[2], "OK");
     }

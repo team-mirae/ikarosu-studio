@@ -56,7 +56,8 @@ SW6 only; it is a console already.
 ### Virtual positions
 
 (5,11), (5,12), (6,11), (6,12), (7,3), (7,4), (7,11), (7,12): gesture-pad actions, two per pad
-([vial.md](vial.md)). Scan results at these positions are ignored, so a stray contact on row 5 or 6 cannot fake a
+([vial.md](vial.md)). (7,7): the pointing stick's tap ([stick.md](stick.md#the-sticks-own-buttons)), set by the
+stick driver alone `(decided 2026-12-11, user)`. Scan results at these positions are ignored, so a stray contact on row 5 or 6 cannot fake a
 pad action. The pad driver alone sets them.
 
 ## Scanning

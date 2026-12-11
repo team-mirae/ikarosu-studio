@@ -15,8 +15,9 @@ definition is [vial.json](vial.json), part of this spec: the firmware embeds it 
   - the four gesture pads, two virtual keys each, drawn where the pads are: Side Left at the left edge (7,3) /
     (7,4), Side Right at the right edge (7,11) / (7,12), Front Left (6,11) / (6,12) and Front Right (5,11) / (5,12)
     below the bottom row;
-  - the pointing stick as a decal (drawn, not a key) between G, H and B.
-- 80 keys in all. Phantom, unused and DIP-switch positions are not shown.
+  - the pointing stick between G, H and B as a small key, (7,7): its tap ([stick.md](stick.md)), mappable
+    `(decided 2026-12-11, user; was a decal)`.
+- 81 keys in all. Phantom, unused and DIP-switch positions are not shown.
 - 52 custom keycodes, `0x7E00`–`0x7E33`, defined in [controls.md](controls.md); their order in the file is their
   code.
 - Which pad sends which pair, and which key of a pair is which direction, follows stock's pad positions as far as
@@ -79,7 +80,7 @@ ikarosu's convention (team-mirae/ikarosu, `docs/presence.md`) `(decided)`:
 
 ## Test vectors
 
-1. vial.json parses; matrix `8 × 15`; 80 keys with a `row,col` label plus one decal; every label is a position in
+1. vial.json parses; matrix `8 × 15`; 81 keys with a `row,col` label, no decal; every label is a position in
    [matrix.md](matrix.md) or a virtual position; no position appears twice.
 2. `customKeycodes` has 52 entries; entry 0 is `Output USB`, entry 25 `Stick faster`, entry 39 `Accel toggle`,
    entry 40 `Pair`, entry 41 `Profile 1`, entry 45 `ANSI mode`, entry 51 `Natural pointing toggle`.

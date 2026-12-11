@@ -65,7 +65,7 @@ Which profile is selected is kept in RAM only for now (start-up selects profile 
 
 Layer 0 (base). Fn = `MO(1)` at (4,0) and right Fn = `MO(1)` at (4,10); thumbs: left = mouse button 1 (`0x00D1`),
 middle = `MO(2)` (Scroll), right = mouse button 2 (`0x00D2`), the same on every layer; pad positions as stock (↑↓ (5,11)/(5,12), ←→ (6,11)/(6,12), wheel ←→ (7,3)/(7,4), wheel ↑↓
-(7,11)/(7,12)):
+(7,11)/(7,12)); the pointing stick's tap at (7,7) = mouse button 1 `(decided 2026-12-11, user)`:
 
 ```
 r0  0029 001e 001f 0020 0021 0022 0023 0024 0025 0026 0027 002d 002e 004c 002a
@@ -75,7 +75,7 @@ r3  00e1 001d 001b 0006 0019 0005 0011 0010 0036 0037 0038 0087 0052 00e5 0000
 r4  5221 0035 00e2 00e3 0091 002c 0090 0088 0000 00e6 5221 0050 0051 004f 0000
 r5  0000 0000 0000 0000 00d1 5222 00d2 0000 0000 0000 0000 0052 0051 0000 0000
 r6  0000 0000 0000 0000 0000 0000 0000 0000 0000 0000 0000 0050 004f 0000 0000
-r7  0000 0000 0000 00db 00dc 0000 0000 0000 0000 0000 0000 00d9 00da 0000 0000
+r7  0000 0000 0000 00db 00dc 0000 0000 00d1 0000 0000 0000 00d9 00da 0000 0000
 ```
 
 Layer 1 (Fn): F-keys, BS ↔ Delete swapped, navigation on the right, volume and eject on A–F, system power at Esc,
@@ -89,11 +89,12 @@ r3  0001 0001 0001 0001 0001 0001 0057 0056 004d 004e 0051 0001 00e5 0001 0001
 r4  0001 0035 00e2 00e3 0091 0001 0090 0088 0001 00e6 0000 004c 00e7 00e4 0001
 r5  0000 0000 0000 0000 00d1 5222 00d2 0000 0000 0000 0000 0052 0051 0000 0000
 r6  0000 0000 0000 0000 0000 0000 0000 0000 0000 0000 0000 0050 004f 0000 0000
-r7  0000 0000 0000 00db 00dc 0000 0000 0000 0000 0000 0000 00d9 00da 0000 0000
+r7  0000 0000 0000 00db 00dc 0000 0000 00d1 0000 0000 0000 00d9 00da 0000 0000
 ```
 
 Layer 2 (Fn2: Scroll, middle thumb held): 1–4 = Profile 1–4 (`0x7E29`–`0x7E2C`), right Shift = ANSI mode
-(`0x7E2D`, [controls.md](controls.md#ansi-compatibility-mode)); every other key transparent, so it types as on the
+(`0x7E2D`, [controls.md](controls.md#ansi-compatibility-mode)), stick tap (7,7) = mouse button 3 (middle,
+`0x00D3`, `(decided 2026-12-11, user)`); every other key transparent, so it types as on the
 layer below:
 
 ```
@@ -104,7 +105,7 @@ r3  0001 0001 0001 0001 0001 0001 0001 0001 0001 0001 0001 0001 0001 7e2d 0001
 r4  0001 0001 0001 0001 0001 0001 0001 0001 0001 0001 0001 0001 0001 0001 0001
 r5  0001 0001 0001 0001 0001 0001 0001 0001 0001 0001 0001 0001 0001 0001 0001
 r6  0001 0001 0001 0001 0001 0001 0001 0001 0001 0001 0001 0001 0001 0001 0001
-r7  0001 0001 0001 0001 0001 0001 0001 0001 0001 0001 0001 0001 0001 0001 0001
+r7  0001 0001 0001 0001 0001 0001 0001 00d3 0001 0001 0001 0001 0001 0001 0001
 ```
 
 Layer 3 (Control, Fn+Ctrl held): transparent except 1–4 (`0x7E01`–`0x7E04`), 0 (`0x7E00`) and Q (`0x7E28`):
@@ -155,6 +156,10 @@ numbering, translation or factory-keymap question.
   user's OK (CAUTION.md). Both given 2026-12-11; saving is on from that build.
 - A save takes about 1.2 s (62 chunks at the bus's 50 kHz, each with its write cycle and read-back); key reports
   wait during it. Saves only follow Vial edits, so this is not during typing.
+- **Stick tap position (7,7), added 2026-12-11:** it was not in the Vial definition before, so no stored profile can
+  hold a user's choice there. On load, a stored profile whose (7,7) still holds the old built-in values (`0000`
+  on layers 0 and 1, `0001` on layers 2 and 3) gets the new built-in values there; the slot itself is rewritten only
+  with the next save.
 - **Import from stock** (above) reads a stock block and replaces one profile; that profile is then saved here.
 
 ## Test vectors

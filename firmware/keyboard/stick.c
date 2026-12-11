@@ -3,6 +3,18 @@
 #include <string.h>
 
 void (*ik_stick_raw_hook)(int32_t dx, int32_t dy);
+void (*ik_stick_tap_hook)(bool down);
+
+static void set_tap(ik_stick *s, bool down)
+{
+    if (down == s->tap)
+        return;
+    s->tap = down;
+    if (down)
+        s->taps++;
+    if (ik_stick_tap_hook)
+        ik_stick_tap_hook(down);
+}
 
 #define STORM_ERRORS 2000u /* frame errors in one second: treat the stick as failed */
 
@@ -51,6 +63,7 @@ static void fail_attempt_why(ik_stick *s, uint64_t now, unsigned why, int byte);
 
 static void fail_attempt_why(ik_stick *s, uint64_t now, unsigned why, int byte)
 {
+    set_tap(s, false);
     if (why != STICK_FAIL_NONE) {
         s->fail = (uint8_t)why;
         s->fail_byte = (int16_t)byte;
@@ -103,6 +116,7 @@ void ik_stick_start(ik_stick *s, uint64_t now)
 
 void ik_stick_reinit(ik_stick *s, uint64_t now)
 {
+    set_tap(s, false);
     power_off();
     s->attempts = 0;
     enter(s, STICK_COOLDOWN, now);
@@ -169,6 +183,7 @@ static bool packet_byte(ik_stick *s, uint8_t b, uint64_t t, uint64_t now, ik_sti
     if (s->pkt_n < 3)
         return true;
     s->pkt_n = 0;
+    set_tap(s, s->pkt[0] & 0x01u); /* valid in every packet, motion or not */
     int32_t dx, dy;
     if (ik_stick_decode(s->pkt, &dx, &dy))
         accept(s, dx, dy, t, motion);
@@ -186,6 +201,7 @@ static void storm_check(ik_stick *s, uint64_t now)
     s->err_base = e;
     s->err_t = now;
     if (storm) { /* a floating or noisy clock line: off, as absent */
+        set_tap(s, false);
         s->fail = STICK_FAIL_STORM;
         power_off();
         s->attempts = STICK_ATTEMPTS;

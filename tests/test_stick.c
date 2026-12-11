@@ -72,6 +72,9 @@ static void motion(int32_t x, int32_t y, uint64_t t)
     mx = x, my = y, nmotion++;
 }
 
+static int tap_events, tap_state;
+static void tap(bool down) { tap_events++, tap_state = down; }
+
 static ik_stick S;
 static void run_until(uint64_t t)
 {
@@ -125,9 +128,19 @@ int main(void)
     CHECK(nmotion == 1 && mx == 5 && my == 5);
     packet((const uint8_t[]){0x28, 0x03, 0xF6}, 3, 10);
     CHECK(nmotion == 2 && mx == -3 && my == -10);
-    /* vector 10: button bit ignored */
+    /* vector 10: the tap (left bit) is a key press, motion unaffected; the next packet without it releases it */
+    ik_stick_tap_hook = tap;
     packet((const uint8_t[]){0x09, 0x00, 0x00}, 3, 10);
-    CHECK(nmotion == 3 && mx == 0 && my == 0);
+    CHECK(nmotion == 3 && mx == 0 && my == 0 && tap_events == 1 && tap_state == 1 && S.taps == 1);
+    packet((const uint8_t[]){0x09, 0x00, 0x00}, 3, 10); /* still held: no new event */
+    CHECK(tap_events == 1);
+    packet((const uint8_t[]){0x08, 0x00, 0x00}, 3, 10);
+    CHECK(tap_events == 2 && tap_state == 0 && S.taps == 1);
+    nmotion = 3;
+    /* right and middle bits are ignored */
+    packet((const uint8_t[]){0x0E, 0x00, 0x00}, 3, 10);
+    CHECK(tap_events == 2);
+    nmotion = 3;
     /* vectors 11, 12: dropped */
     uint32_t d0 = S.dropped;
     packet((const uint8_t[]){0x08, 0x51, 0x00}, 3, 10);
@@ -148,6 +161,14 @@ int main(void)
     CHECK(nsent == ns + 1 && sent[ns % 64] == 0xF4 && nmotion == 5 && S.state == STICK_READY);
     CHECK(S.max_m == 10);
     CHECK(ik_stick_interval_ms(&S) > 0);
+
+    /* a tap held while the stick is re-initialized is released */
+    packet((const uint8_t[]){0x09, 0x00, 0x00}, 3, 10);
+    CHECK(tap_state == 1);
+    ik_stick_reinit(&S, now);
+    CHECK(tap_state == 0);
+    run_until(now + 500 + 1200 + 800); /* off, power-up wait, self-test (400 ms), settle */
+    CHECK(S.state == STICK_READY);
 
     /* vector 6: absent stick: 3 attempts, >= 500 ms apart, then absent; a retry every 10 s */
     present = false;
