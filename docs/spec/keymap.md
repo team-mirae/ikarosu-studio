@@ -56,7 +56,8 @@ CLI or app, later). Built-in contents:
 
 - **Profile 1** (selected at start-up): the tables below.
 - **Profile 2:** profile 1 with a PC bottom row on layers 0 and 1: ◇ = Win (`0x00E3`), Alt = Alt (`0x00E2`), 英数 →
-  無変換 (`0x008B`), かな → 変換 (`0x008A`); カタカナ (`0x0088`) and right Alt (`0x00E6`) as in profile 1. Natural
+  無変換 (`0x008B`), かな → 変換 (`0x008A`); カタカナ (`0x0088`) and right Alt (`0x00E6`) as in profile 1. On layer 2, 無変換 and
+  変換 are mouse buttons 4 and 5 (`0x00D4`, `0x00D5`) instead of Cmd+[ and Cmd+]. Natural
   scrolling and natural pointing start ON in profile 2 (reversed from profile 1; [controls.md](controls.md)).
 - **Profiles 3 and 4:** copies of profile 1.
 
@@ -97,15 +98,17 @@ r7  0000 0000 0000 00db 00dc 0000 0000 0000 0000 0000 0000 00d9 00da 0000 0000
 
 Layer 2 (Fn2: Scroll, middle thumb held): 1–4 = Profile 1–4 (`0x7E29`–`0x7E2C`), right Shift = ANSI mode
 (`0x7E2D`, [controls.md](controls.md#ansi-compatibility-mode)), stick tap (7,7) = mouse button 3 (middle,
-`0x00D3`, `(decided 2026-12-11, user)`); every other key transparent, so it types as on the
-layer below:
+`0x00D3`, `(decided 2026-12-11, user)`), 英数 = Cmd+[ (`0x0830`) and かな = Cmd+] (`0x0832`), browser-style back
+and forward on macOS; `[` and `]` are the JIS positions (`0x30`, `0x32`), as the base layer sends them
+`(decided 2026-12-11, user)`. Profile 2 has mouse button 4 (`0x00D4`) at 無変換 and button 5 (`0x00D5`) at 変換
+instead `(decided 2026-12-11, user)`. Every other key transparent, so it types as on the layer below:
 
 ```
 r0  0001 7e29 7e2a 7e2b 7e2c 0001 0001 0001 0001 0001 0001 0001 0001 0001 0001
 r1  0001 0001 0001 0001 0001 0001 0001 0001 0001 0001 0001 0001 0001 0001 0001
 r2  0001 0001 0001 0001 0001 0001 0001 0001 0001 0001 0001 0001 0001 0001 0001
 r3  0001 0001 0001 0001 0001 0001 0001 0001 0001 0001 0001 0001 0001 7e2d 0001
-r4  0001 0001 0001 0001 0001 0001 0001 0001 0001 0001 0001 0001 0001 0001 0001
+r4  0001 0001 0001 0001 0830 0001 0832 0001 0001 0001 0001 0001 0001 0001 0001
 r5  0001 0001 0001 0001 0001 0001 0001 0001 0001 0001 0001 0001 0001 0001 0001
 r6  0001 0001 0001 0001 0001 0001 0001 0001 0001 0001 0001 0001 0001 0001 0001
 r7  0001 0001 0001 0001 0001 0001 0001 00d3 0001 0001 0001 0001 0001 0001 0001
@@ -161,6 +164,8 @@ numbering, translation or factory-keymap question.
   wait during it. Saves only follow Vial edits, so this is not during typing.
 - **Fn layer changed 2026-12-11** (P `0048` → `00AE`, Esc `00A5` → `0066`): on load, a stored profile whose layer-1
   P or Esc still holds the old built-in value gets the new one (only where it still holds it).
+- **Fn2 bottom row changed 2026-12-11** (layer 2 (4,4) and (4,6), `0001` → the profile's new built-in values):
+  on load, a stored profile still holding `0001` there gets them.
 - **Stick tap position (7,7), added 2026-12-11:** it was not in the Vial definition before, so no stored profile can
   hold a user's choice there. On load, a stored profile whose (7,7) still holds the old built-in values (`0000`
   on layers 0 and 1, `0001` on layers 2 and 3) gets the new built-in values there; the slot itself is rewritten only

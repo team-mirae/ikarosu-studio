@@ -29,6 +29,9 @@ void ik_profiles_default(ik_keymap out[KB_PROFILES])
         out[1][l][4][4] = 0x008B;
         out[1][l][4][6] = 0x008A;
     }
+    /* Fn2 + 無変換 / 変換: mouse buttons 4 and 5 (back, forward) where profile 1 has Cmd+[ / Cmd+]. */
+    out[1][2][4][4] = 0x00D4;
+    out[1][2][4][6] = 0x00D5;
 }
 
 /* ------------------------------------------------------------------------------------------------ layers */

@@ -25,12 +25,13 @@ const ik_keymap ik_default_keymap = {
         {0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0050, 0x004f, 0x0000, 0x0000},
         {0x0000, 0x0000, 0x0000, 0x00db, 0x00dc, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x00d9, 0x00da, 0x0000, 0x0000},
     },
-    { /* layer 2: Fn2 (middle thumb, Scroll): 1-4 = Profile 1-4, right Shift = ANSI mode, stick tap = middle button;
-       the rest transparent */
+    { /* layer 2: Fn2 (middle thumb, Scroll): 1-4 = Profile 1-4, right Shift = ANSI mode, stick tap = middle button,
+       英数 = Cmd+[ and かな = Cmd+] (JIS [ 0x30, ] 0x32); the rest transparent */
         {TR, 0x7e29, 0x7e2a, 0x7e2b, 0x7e2c, TR, TR, TR, TR, TR, TR, TR, TR, TR, TR},
         TRANSPARENT_ROW, TRANSPARENT_ROW,
         {TR, TR, TR, TR, TR, TR, TR, TR, TR, TR, TR, TR, TR, 0x7e2d, TR},
-        TRANSPARENT_ROW, TRANSPARENT_ROW, TRANSPARENT_ROW,
+        {TR, TR, TR, TR, 0x0830, TR, 0x0832, TR, TR, TR, TR, TR, TR, TR, TR},
+        TRANSPARENT_ROW, TRANSPARENT_ROW,
         {TR, TR, TR, TR, TR, TR, TR, 0x00d3, TR, TR, TR, TR, TR, TR, TR}, /* stick tap: middle button */
     },
     { /* layer 3: Control */

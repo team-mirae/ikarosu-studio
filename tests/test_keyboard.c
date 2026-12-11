@@ -355,6 +355,37 @@ static void profiles(void)
     ik_keys_nkro_report(&k, r);
     CHECK(bit(r, 0x8B) && !bit(r, 0x91));
     ik_keys_event(&k, P, 4, 4, false);
+    /* Fn2 + 英数 / かな: Cmd+[ / Cmd+] in profiles 1, 3, 4; mouse buttons 4 / 5 in profile 2 */
+    CHECK_EQ_U(P[0][2][4][4], 0x0830);
+    CHECK_EQ_U(P[0][2][4][6], 0x0832);
+    CHECK_EQ_U(P[2][2][4][4], 0x0830);
+    CHECK_EQ_U(P[1][2][4][4], 0x00D4);
+    CHECK_EQ_U(P[1][2][4][6], 0x00D5);
+    ik_keys_event(&k, P, 5, 5, true);
+    ik_keys_event(&k, P, 4, 4, true);
+    CHECK_EQ_U(ik_keys_buttons(&k), 0x08);
+    ik_keys_event(&k, P, 4, 4, false);
+    ik_keys_event(&k, P, 4, 6, true);
+    CHECK_EQ_U(ik_keys_buttons(&k), 0x10);
+    ik_keys_event(&k, P, 4, 6, false);
+    ik_keys_event(&k, P, 5, 5, false);
+    CHECK_EQ_U(ik_keys_buttons(&k), 0);
+    {
+        ik_keys m;
+        ik_keys_init(&m);
+        ik_keys_event(&m, P, 5, 5, true); /* profile 1 */
+        ik_keys_event(&m, P, 4, 4, true);
+        ik_keys_nkro_report(&m, r);
+        CHECK(r[0] == 0x08 && bit(r, 0x30) && !bit(r, 0x91));
+        ik_keys_event(&m, P, 4, 4, false);
+        ik_keys_event(&m, P, 4, 6, true);
+        ik_keys_nkro_report(&m, r);
+        CHECK(r[0] == 0x08 && bit(r, 0x32) && !bit(r, 0x30));
+        ik_keys_event(&m, P, 4, 6, false);
+        ik_keys_event(&m, P, 5, 5, false);
+        ik_keys_nkro_report(&m, r);
+        CHECK(r[0] == 0 && !bit(r, 0x32));
+    }
     /* natural flags: profile 2 on, keys act on the current profile */
     CHECK(k.natural_scroll == 0x02 && k.natural_point == 0x02);
     static ik_keymap c[KB_PROFILES];

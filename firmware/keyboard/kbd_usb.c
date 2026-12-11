@@ -262,7 +262,10 @@ static void stored_defaults_upgrade(void)
     static const struct {
         uint8_t layer, row, col;
         uint16_t old;
-    } fn_changes[] = {{1, 1, 10, 0x0048}, {1, 0, 0, 0x00a5}}; /* Fn+P Pause, Fn+Esc system power */
+    } fn_changes[] = {
+        {1, 1, 10, 0x0048}, {1, 0, 0, 0x00a5}, /* Fn+P Pause, Fn+Esc system power */
+        {2, 4, 4, 0x0001},  {2, 4, 6, 0x0001}, /* Fn2+英数/かな: transparent before Cmd+[ ] / buttons 4, 5 */
+    };
     for (unsigned p = 0; p < KB_PROFILES; p++) {
         if (!store.valid[p])
             continue;
