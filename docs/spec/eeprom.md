@@ -8,15 +8,47 @@ fresh dump (CAUTION.md).
 
 ## Part
 
-- U5 on the main PCB, 8-pin MSOP marked `WB / 2256-?LP / 2403` `(JIS, photo)`; maker and datasheet unknown `(open)`.
+- U5 on the main PCB, 8-pin MSOP marked `WB / 2256-?LP / 2403` `(JIS, photo)`; maker Westberry, part WB24C256 `(likely; see "Identified" below)`.
 - On the pad bus ([i2c.md](i2c.md)), 7-bit address `0x54` `(JIS)`.
 - 32 KiB with 2-byte memory addresses `(JIS)`: a sequential read of 64 KiB returned the same 32 KiB twice, so
   address bit 15 is ignored and reads wrap from `0x7FFF` to `0x0000`.
-- A second device answers at `0x5C` `(JIS)`, which fits the identification page of an ST-style `M24xxx-D` part
-  (device-type code `1011` with the same chip-enable bits as `0x54`) `(likely)`. On such parts a lock command makes
+- A second device answers at `0x5C` `(JIS)`: the part's Identification Page (device-type code `1011` with the same
+  chip-enable bits as `0x54`; see "Identified" below). On such parts a lock command makes
   the identification page read-only for ever. Nothing may ever write to `0x5C`.
-- Write protect on `PB7` `(stock: driven low around page writes)`; polarity and the pin's idle level on JIS
-  `(open)`. Milestone 1 leaves `PB7` in its reset state and never writes, so the question does not arise yet.
+- Write protect on `PB7` `(stock: driven low around page writes)`. The datasheet makes WP active high with an
+  internal pull-down; the board's wiring and `PB7`'s idle level on JIS are `(open)`.
+
+### Identified: Westberry WB24C256 `(likely; JIS marking, public datasheet)`
+
+The top marking `WB / 2256-?LP / 2403` matches Westberry Technology's marking scheme for the **WB24C256**, a
+256-Kbit I²C EEPROM: `WB`, then `2256-<package><Pb><grade>` (`2` = 24C family, `256` = 256 Kbit, `L` = Pb-free,
+`P` = −40 to +105 °C), then year and week of moulding (`2403` = 2024, week 3). The package letter on our part is
+unread, and Rev. 1.6 lists TSSOP, SOP and UDFN only, not MSOP; everything else in the marking fits, and so do the
+32 KiB size and the second device at `0x5C`. Source: *WB24C256 datasheet*,
+Rev. 1.6, Westberry Tech., July 2021, section 10 (westberrytech.com). Facts from that datasheet, by section:
+
+- **Organisation (1):** 512 pages of 64 bytes (32,768 bytes), plus a 64-byte Identification Page and a
+  factory-programmed, read-only 128-bit Unique ID.
+- **Addressing (4):** device type `1010` + E2 E1 E0 for the array, `1011` + E2 E1 E0 for the Identification Page,
+  its lock and the Unique ID. E0–E2 are internally pulled down if floating. Our `0x54` / `0x5C` mean E2 = 1,
+  E1 = E0 = 0 on this board.
+- **Page write (5.1.2):** up to 64 bytes; the address increments in the low 6 bits only, so a write that passes the
+  end of a 64-byte page wraps to that page's start and overwrites it. Writes start on the STOP after a whole data
+  byte; a STOP anywhere else starts nothing.
+- **Write cycle (5.1.3, 6.3):** tWR 3 ms maximum; the device ignores all inputs during it. **ACK polling (5.1.4)** is
+  supported: an address-only transfer is NACKed until the cycle ends.
+- **WP pin (pin description, 3.7):** high = the whole array (and the Identification Page) is read-only; low = writes
+  enabled; **floating = internally pulled down = writes enabled**. With WP high, the device and word address bytes
+  are ACKed and data bytes are NACKed.
+- **Lock Identification Page (5.1.6), never to be sent:** device type `1011`, word address bits A11:A9 = `010`
+  (the first address byte matching `xxxx010x`), and a data byte with bit 1 set; it locks the Identification Page
+  permanently. Writes to `0x5C` of any kind are forbidden for our firmware, which makes this impossible.
+- **Read Lock Status (5.2.5)** is itself a truncated write to `0x5C`; not used.
+- **Sequential read (5.2.3):** wraps from the last byte of the array to the first.
+- **Reliability (6.5):** 2,000,000 write cycles (page mode, 25 °C), 200 years retention.
+
+Still `(open)`: how `PB7` is wired to WP (directly, through a resistor, with an external pull-up?); with only the
+internal pull-down, our images' analog `PB7` leaves writes enabled.
 
 ## Reading
 
@@ -46,11 +78,12 @@ Not in milestone 1. Used for our settings record at `0x3C00` and the profile slo
 `0x7F58`–`0x7FFF` and never `0x5C`.
 
 - Before the first write on a unit: a fresh full dump and the user's OK (CAUTION.md).
-- Write in chunks of at most 16 bytes that do not cross a 16-byte boundary (safe for any page size of 16 or more;
-  the part's page size is `(open)`, 64 bytes for typical 256 Kbit parts).
-- Write protect on `PB7`: stock drives it low around writes, so low = writable `(likely)`. Drive it low only for
-  the write, high otherwise; the pin mode (push-pull or open-drain with the part's pull) is `(open)` until a JIS
-  survey.
+- Write in chunks of at most 16 bytes that do not cross a 16-byte boundary. The datasheet's page is 64 bytes, so
+  16 bytes is safe even if the part were misidentified with a smaller page; a write past a page's end would wrap
+  and overwrite that page's start.
+- Write protect on `PB7`: low = writable (stock drives it low around writes; the datasheet's WP is active high).
+  Drive it low only for the write, high otherwise. Whether `PB7` reaches WP directly is `(open)`; a chunk whose data
+  bytes are NACKed means WP is high, and the save stops.
 - After each chunk, poll `0x54` with address-only transfers until it acknowledges (write cycle), at most 10 ms;
   then read the chunk back and compare. A mismatch or timeout stops all further writes until the next start and is
   reported on the console.

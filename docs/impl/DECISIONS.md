@@ -353,6 +353,11 @@ the first try (hardware log). The keyboard firmware sets it in `board_startup()`
 matrix starts. What PA13 controls on the board is still `(open)`; the diagnostic image does not drive it (it has no
 matrix scan).
 
+## EEPROM part
+
+Read for it: *WB24C256 datasheet*, Rev. 1.6, Westberry Tech. (public, westberrytech.com), found from the marking in
+eeprom.md. No keyboard-specific source. Its facts are recorded in eeprom.md "Identified".
+
 ## Vial and profile storage
 
 Read for it: team-mirae/ikarosu `archived-docs/20261202/spec/vial.md` (its Vial command table, unlock gate and
