@@ -11,6 +11,9 @@
 #include "platform/platform.h"
 #include "platform/regs.h"
 #include "tusb.h"
+#if IK_QEMU
+#include "platform/qemu.h"
+#endif
 #if IK_KEYBOARD
 #include "keyboard/keyboard.h"
 #endif
@@ -39,6 +42,19 @@ void tud_mount_cb(void) { ik_usb_deadline_configured(&usb_deadline); }
 
 /* ---------------------------------------------------------------------------------------------- polling */
 
+#if IK_QEMU
+static void rx_drain(void)
+{
+    while (qemu_uart_rx_ready()) {
+        uint8_t b = qemu_uart_rx();
+        unsigned next = (rx_head + 1u) % RX_RING;
+        if (next == rx_tail)
+            break;
+        rx_ring[rx_head] = b;
+        rx_head = next;
+    }
+}
+#else
 static void rx_drain(void)
 {
     uint8_t buf[64];
@@ -56,12 +72,21 @@ static void rx_drain(void)
     }
 }
 
+#endif
+
 /* The one place that proves the system is alive: feeds the watchdog, runs USB, enforces the deadline. Called from
  * the main loop and from every wait inside a command, never from an interrupt (failsafe.md section 1). */
 void port_poll(void)
 {
     watchdog_feed();
     platform_time_check();
+#if IK_QEMU
+    /* QEMU build (tests/qemu, never on hardware): no USB; the console runs on USART1 (QEMU's serial0). */
+#if IK_KEYBOARD
+    keyboard_task();
+#endif
+    rx_drain();
+#else
     if (!usb_stopped) {
         tud_task();
 #if IK_KEYBOARD
@@ -72,12 +97,21 @@ void port_poll(void)
     }
     if (ik_usb_deadline_expired(&usb_deadline, platform_now_ms()))
         ik_enter_updater();
+#endif
 }
 
 /* ------------------------------------------------------------------------------------------ console port */
 
 int port_write_line(const char *s, size_t n, uint32_t timeout_ms)
 {
+#if IK_QEMU
+    (void)timeout_ms;
+    for (size_t i = 0; i < n; i++)
+        qemu_uart_tx((uint8_t)s[i]);
+    qemu_uart_tx('\r');
+    qemu_uart_tx('\n');
+    return 0;
+#endif
     uint64_t until = platform_now_ms() + timeout_ms;
     for (;;) {
         port_poll();
@@ -128,7 +162,7 @@ void port_info(port_info_t *o)
 {
     o->version = IK_VERSION;
     platform_uid(o->uid);
-    o->flash_kib = *(volatile const uint16_t *)(uintptr_t)FLASHSIZE_BASE;
+    o->flash_kib = IK_QEMU ? 256u : *(volatile const uint16_t *)(uintptr_t)FLASHSIZE_BASE;
     o->vtor = SCB_VTOR;
     o->rcc_csr = g_boot.rcc_csr;
     o->own_watchdog = g_boot.own_watchdog;
@@ -202,9 +236,13 @@ int main(void)
 #if IK_KEYBOARD
     keyboard_init(); /* matrix pins from here on; the scan runs in the SysTick interrupt after step 8 */
 #endif
+#if IK_QEMU
+    qemu_uart_init();
+#else
     const tusb_rhport_init_t dev = {.role = TUSB_ROLE_DEVICE, .speed = TUSB_SPEED_FULL};
     if (!tusb_init(0, &dev))
         ik_enter_updater();
+#endif
     ik_usb_deadline_restart(&usb_deadline, platform_now_ms());
 
     __asm volatile("cpsie i" ::: "memory"); /* start-up step 8 */

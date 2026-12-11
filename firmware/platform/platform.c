@@ -8,6 +8,9 @@
 #include "handoff.h"
 #include "regs.h"
 
+#ifndef IK_QEMU
+#define IK_QEMU 0
+#endif
 #ifndef IK_ESC_CHECK
 #define IK_ESC_CHECK 1 /* failsafe.md section 4, "(decided, proposed)": on unless the build turns it off */
 #endif
@@ -41,7 +44,7 @@ static int wait_early(volatile uint32_t *reg, uint32_t mask, uint32_t want)
     for (uint32_t i = 0; i < EARLY_POLLS; i++)
         if ((*reg & mask) == want)
             return 0;
-    return -1;
+    return IK_QEMU ? 0 : -1; /* QEMU's model lacks FLASH_ACR, PWR and HSI48: carry on there */
 }
 
 static int wait_us(volatile uint32_t *reg, uint32_t mask, uint32_t want, uint32_t limit_us)
@@ -50,7 +53,7 @@ static int wait_us(volatile uint32_t *reg, uint32_t mask, uint32_t want, uint32_
         if ((*reg & mask) == want)
             return 0;
         if (t >= limit_us)
-            return -1;
+            return IK_QEMU ? 0 : -1;
         platform_delay_us(10);
     }
 }
@@ -144,8 +147,8 @@ void pin_reset_state(uint32_t port, unsigned pin)
 
 void platform_uid(uint8_t out[12])
 {
-    for (unsigned i = 0; i < 12; i++)
-        out[i] = *(volatile const uint8_t *)(uintptr_t)(UID_BASE + i);
+    for (unsigned i = 0; i < 12; i++) /* QEMU maps no system memory: a made-up UID there */
+        out[i] = IK_QEMU ? (uint8_t)(0xA0u + i) : *(volatile const uint8_t *)(uintptr_t)(UID_BASE + i);
 }
 
 void platform_uid_hex(char out[25])
@@ -260,6 +263,8 @@ static int clocks_init(void)
     if (wait_us(&RCC_CRRCR, RCC_CRRCR_HSI48RDY, RCC_CRRCR_HSI48RDY, 100000u))
         return -1;
     RCC_CCIPR &= ~RCC_CCIPR_CLK48SEL_MASK;
+    if (IK_QEMU)
+        return 0; /* no CRS in QEMU's model (an access faults) */
     rcc_pulse_reset(&RCC_APB1RSTR1, RCC_APB1_CRS);
     RCC_APB1ENR1 |= RCC_APB1_CRS;
     (void)RCC_APB1ENR1;
@@ -325,7 +330,7 @@ static void startup_switch_check(void)
     esc2 = esc_closed();
 #endif
     bool sw6_2 = sw6_closed();
-    g_boot.sw2 = sw2_1 && sw2_closed(); /* both samples must agree */
+    g_boot.sw2 = (sw2_1 && sw2_closed()) || IK_QEMU; /* both samples must agree; QEMU: console always */
     rcc_pulse_reset(&RCC_AHB2RSTR, RCC_AHB2_GPIOA); /* PA15 back to its reset state */
     if (ik_startup_enter_updater(esc1, esc2, sw6_1, sw6_2))
         ik_enter_updater();

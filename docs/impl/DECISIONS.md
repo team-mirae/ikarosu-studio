@@ -81,6 +81,14 @@ the image's system reset reports the hand-over words it finds. Two runs: the nor
 gives up in QEMU, so it enters the updater) and a build with an undefined instruction right after `crt0` (fault
 handler → updater). Both must show ownership word `0`, A `0xAEDEAEDE`, B `0x0D15EA5E` after the reset.
 
+**D-QEMU-KBD: a QEMU build of the keyboard firmware (`make -C firmware QEMU=1`, never flashed).** `IK_QEMU`
+replaces only what QEMU's `b-l475e-iot01a` lacks: clock waits that cannot complete carry on, the CRS is skipped, the
+chip UID and flash size are made up, there is no USB (and so no configuration deadline), and the console runs on
+USART1 (QEMU's serial0). The I²C pin layer is swapped for a bit-level 24C256 model (`i2c/i2c_hal_qemu.c`) whose
+32 KiB QEMU loads at `0x20010000`, so the real I²C master, EEPROM and profile-storage code run against a real dump.
+`tests/qemu/kbd_console.py DUMP AT...` drives it; `make qemu` boots it with a blank EEPROM. With `IK_QEMU` 0 every
+branch folds away: the hardware image is unchanged. Next: an nRF52 model on USART2 for the Bluetooth link.
+
 ### Image and packer
 
 **D-ELF-PADDR: the packer builds the payload from PT_LOAD segments by physical (load) address.** `.data` is linked in

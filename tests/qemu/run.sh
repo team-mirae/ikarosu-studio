@@ -4,6 +4,8 @@
 #   1. normal image: reset entry, crt0, watchdog arm, bounded clock wait gives up -> enter updater
 #   2. IK_SMOKE_FAULT image: undefined instruction right after crt0 -> fault handler -> enter updater
 #   3. keyboard firmware: same start-up path as 1
+#   4. QEMU build of the keyboard firmware (make -C firmware QEMU=1): boots to its console on serial0 with a blank
+#      simulated EEPROM; kbd_console.py runs it with any EEPROM dump (local/eeprom, never committed)
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
 fw="$here/../../firmware"
@@ -28,4 +30,10 @@ for t in normal fault kbd; do
         fail=1
     fi
 done
+head -c 32768 /dev/zero > "$out/blank-eeprom.bin"
+got=$(python3 "$here/kbd_console.py" "$out/blank-eeprom.bin" AT+STORE 2>&1) || true
+case "$got" in
+*"load_error=0 stored=-,-,-,-"*OK*) echo "qemu kbd console: ok (AT+STORE, blank EEPROM)" ;;
+*) echo "qemu kbd console: FAILED: $got"; fail=1 ;;
+esac
 exit $fail
