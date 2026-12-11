@@ -23,3 +23,14 @@ open host/keylog/build/KeyLog.app
 - **Keyboards may refuse to be seized** by a normal user process: macOS answered `0xE00002C1` (not privileged) for
   the keyboard interface of the HHKB Studio while its mouse interface was seized. KeyLog then listens only and keys
   still reach macOS; the log says so at the top.
+
+## Linux: `linux/keylog.py`
+
+The same capture on a Linux machine (e.g. the ZimaBoard), where nothing important is listening: it grabs the
+keyboard's evdev nodes (`EVIOCGRAB`, so its keys reach no console or program), reads the raw reports from `hidraw`,
+logs every key down and up, and flags several keys going down within 8 ms. Leaves the vendor interface alone.
+Standard library only; needs root.
+
+```sh
+sudo python3 host/keylog/linux/keylog.py [--seconds N] [--raw]
+```
