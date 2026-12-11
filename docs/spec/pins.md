@@ -46,7 +46,7 @@ tables `(likely, per the dmk notes)`. Only the I²C bus and USB are confirmed on
 | `PB8` | I²C SCL | open-drain, external pull-up | `(JIS)` | bus commands only ([i2c.md](i2c.md)) |
 | `PB9` | I²C SDA | open-drain, external pull-up | `(JIS)` | bus commands only |
 | `PB10`–`PB15` | matrix rows 5, 4, 3, 2, 1, 0 (`PB15` = row 0); `PB13` (row 2) is held low by something on the board ([matrix.md](matrix.md#row-2-pb13-held-low)) | open-drain low when scanned, input with pull-up otherwise | `(stock)`; `PB13` low `(JIS, US)` | `PB15` only, in the Esc check |
-| `PC0`–`PC4`, `PC6`–`PC15` | matrix columns (order below); `PC13` (column 14) is also stock's Shutdown wake-up pin 2, falling edge, probably the power button's ([power.md](power.md#stocks-off-and-the-power-button)) | input with pull-up when scanned | `(stock)` | `PC15` only, in the Esc check |
+| `PC0`–`PC4`, `PC6`–`PC15` | matrix columns (order below); `PC13` (column 14) is also stock's Shutdown wake-up pin 2, falling edge; not the power switch, which is a hardware switch ([power.md](power.md#stocks-off-and-the-power-button)) | input with pull-up when scanned | `(stock)` | `PC15` only, in the Esc check |
 | `PC5` | USB VBUS sense, **high = VBUS present**; stock's Shutdown wake-up pin 5, rising edge ([power.md](power.md#vbus-sense-pc5)) | digital input, no pull | `(stock)` | untouched |
 | `PD2` | battery divider enable, active low: low 10 ms before and during the ten samples, released otherwise | open-drain | `(stock)` | untouched |
 | `PH0`, `PH1` | crystal `Y1` (12 MHz on US `(US)`; unverified on JIS) | oscillator | `(US)` | untouched |

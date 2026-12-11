@@ -38,7 +38,7 @@ Decided 2026-12-11 (REENGINEER.md, "Decided"). Every spec that touches these say
 1. **No automatic output switching.** USB or a Bluetooth profile changes only on an explicit command.
 2. **No power saving.** No sleep, idle timeout, auto power-off or low-power mode, including the CPU's own Sleep
    mode (no `WFI`/`WFE` idle).
-3. **The power button is the only off switch.** Firmware never powers the keyboard down.
+3. **The power switch is the only off switch.** It is a hardware slide switch; firmware never powers the keyboard down.
 
 ## Milestone 1: prober parity
 
@@ -67,7 +67,7 @@ console with chip info, flash dump, I²C scan and EEPROM read. No keyboard funct
 | [tide.md](tide.md) | bada-tide v2.1 on the keyboard firmware (ikarosu's protocol, Studio transport) | written 2026-12-11 |
 | [stick.md](stick.md) | pointing stick: `PA1` power, PS/2 link and timing, stock's init sequence, packet decode and resync, axis orientation, full scale and top speed, absent-stick handling | written 2026-12-11 |
 | [bluetooth.md](bluetooth.md) | the nRF52 on `USART2`: framing, commands and events, acks and retries, `PB6` wake pulse, start-up, slots and the output controls, passkey entry, HID over Bluetooth, battery level, nRF52 emulator model | written 2026-12-11 |
-| [power.md](power.md) | VBUS sense (`PC5`), battery measurement (`PD2`/`PA0`), bands and display, staying on with batteries, stock's Shutdown "off" and the power button | written 2026-12-11 |
+| [power.md](power.md) | VBUS sense (`PC5`), battery measurement (`PD2`/`PA0`), bands and display, staying on with batteries, stock's Shutdown "off"; the power switch is hardware | written 2026-12-11 |
 
 Still to write: USB HID, gesture pads, LEDs, key processing.
 

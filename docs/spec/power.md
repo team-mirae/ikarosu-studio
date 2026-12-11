@@ -4,7 +4,7 @@
 
 How the keyboard firmware knows whether USB power is present, measures the battery, shows and reports the battery
 level, and what it must (and must not) do to keep running on batteries. Also what stock's "off" is and what the
-power button does. The Bluetooth side of the battery level is in [bluetooth.md](bluetooth.md#battery-level).
+power switch does. The Bluetooth side of the battery level is in [bluetooth.md](bluetooth.md#battery-level).
 
 Sources: PFU's stock JIS firmware B2.09 (STM32 and nRF52 applications), read by disassembly `(stock)`; nothing here
 has been measured on our unit yet.
@@ -33,7 +33,7 @@ So, for battery use, every keyboard image MUST:
 - keep the LED supply gate `PA14` as [controls.md](controls.md) and [pins.md](pins.md) say (high only while a
   pattern shows);
 - do nothing else for power. In particular it MUST NOT enter Sleep, Stop, Standby or Shutdown except when the user
-  turns the keyboard off with the power button, if that button turns out to be firmware-controlled (below).
+  turns the keyboard off with the power switch, a hardware slide switch the firmware never sees (below).
 
 ## VBUS sense (`PC5`)
 
@@ -114,19 +114,14 @@ Stock has no off switch in firmware other than the STM32's **Shutdown** mode `(s
 
 Reading of step 3 `(likely)`: `PC13` is matrix column 14 and `PB10`/`PB11` are rows 5 and 4 (pulled down), while
 the other rows are pulled up. So a switch from column 14 to row 4 or 5 wakes the chip, and no key in rows 0–3 does.
-The JIS keymap has no key at (4,14) or (5,14) ([matrix.md](matrix.md)): the **power button** is most likely wired
-there, read as an ordinary matrix position while running. If so, it is a soft button: it can only turn the keyboard
-off through firmware, and on from Shutdown.
+The JIS keymap has no key at (4,14) or (5,14) ([matrix.md](matrix.md)); what stock wakes on there is `(open)`
+(not the power switch, below).
 
-Consequences for ours `(open: hardware check needed)`:
-
-- If the power button closes (4,14) or (5,14): "the power button is the only off switch" (README, difference 3)
-  means our firmware must implement it: held for 1 s (proposed), release all keys, send `01 06` and then
-  `00 04` to the nRF52 (so it sleeps too and wakes on our `PB6` pulse), and enter Shutdown exactly as stock's step
-  3 with both wake-up pins enabled. This is the one place an image may leave run mode; platform.md's rule then has
-  this single exception. Pressing it again (or plugging USB) starts the keyboard.
-- If it is a hardware switch on the battery line (no matrix change when pressed), nothing is needed.
-- Until checked, no image enters Shutdown, and on batteries the keyboard runs until the batteries are removed.
+**The power switch is a hardware slide switch** `(JIS, observed 2026-12-11, user + AT+MATRIX)`: on USB with our
+image running, sliding it off dropped the keyboard off USB at once (it cuts all power, USB included), and sliding
+it on started it again from PFU's updater; no matrix position changed at any time, (4,14) and (5,14) included. So
+the firmware never sees it and needs no off handling: platform.md's "no power saving" has no exception, and no
+image enters Shutdown.
 
 Stock also has Stop-mode idle sleep and several idle and low-battery power-downs; we copy none of them.
 
@@ -152,7 +147,7 @@ Stock also has Stop-mode idle sleep and several idle and low-battery power-downs
 4. `PC5` high → band USB, `06 06 02 58` sent on a battery request; no `PD2` activity.
 5. Failsafe: with `PC5` low from power-up and no host, the image is still running (not in PFU's updater) after 60 s;
    with `PC5` high and no `SET_CONFIGURATION`, it enters the updater 20 s after VBUS appeared.
-6. **Hardware, needs the user's OK:** on USB with SW2 on, `AT+MATRIX` while the power button is held; record whether
-   (4,14) or (5,14) reads closed. On batteries only, our image keeps typing over Bluetooth for at least 10 min.
+6. **Hardware:** on batteries only, our image keeps typing over Bluetooth for at least 10 min. (The power-switch
+   check is done: hardware switch, no matrix position, above.)
 7. **Hardware:** `AT+POWER` on USB shows `vbus=1`; unplug USB with batteries fitted (Bluetooth build) and
    `vbus=0 band=` one of the battery bands with `batt_cv` between 400 and 650.

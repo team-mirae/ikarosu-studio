@@ -5,7 +5,7 @@
 How the keyboard firmware drives the Bluetooth chip: the serial link to the Nordic nRF52, its framing, every command
 and event stock uses, acknowledgement and retry rules, the start-up order, where pairing data lives, and how the
 controls of [controls.md](controls.md) (BT 1–4, Pair 1–4, Pair current, Output USB, Battery) map onto the link. Battery
-measurement, `PC5` and the power button are in [power.md](power.md). Status-LED patterns proposed here are
+measurement, `PC5` and the power switch are in [power.md](power.md). Status-LED patterns proposed here are
 placeholders until the LED spec exists.
 
 Sources: PFU's stock JIS firmware B2.09, both the STM32 application and the nRF52 application in the same container
