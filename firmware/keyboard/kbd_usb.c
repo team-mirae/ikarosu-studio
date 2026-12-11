@@ -86,7 +86,11 @@ static const uint8_t desc_extra[] = {
 /* Usage page 0xFF00, usage 1, 64-byte input and output reports, no report ID (tide.md). */
 static const uint8_t desc_tide[] = {TUD_HID_REPORT_DESC_GENERIC_INOUT(TIDE_REPORT)};
 
-/* Vial / VIA raw HID: usage page 0xFF60, usage 0x61, 32-byte input and output reports, no report ID (vial.md). */
+/* Vial / VIA raw HID: usage page 0xFF60, usage 0x61, 32-byte input and output reports, no report ID (vial.md).
+ * The endpoints are 64 bytes: TinyUSB arms HID OUT transfers for CFG_TUD_HID_EP_BUFSIZE (64), so with a 32-byte
+ * endpoint a 32-byte request is a full packet and the transfer waits for the next request (seen on hardware
+ * 2026-12-11: every reply one request late, every second one lost). With 64, a 32-byte request is a short packet. */
+#define VIAL_EP_SIZE 64
 static const uint8_t desc_vial[] = {
     0x06, 0x60, 0xFF, /* Usage Page (0xFF60) */
     0x09, 0x61,       /* Usage (0x61) */
@@ -133,7 +137,7 @@ const uint8_t *tud_descriptor_device_cb(void) { return (const uint8_t *)&device;
         TUD_HID_INOUT_DESCRIPTOR(ITF_TIDE, 0, HID_ITF_PROTOCOL_NONE, sizeof(desc_tide), EP_TIDE_OUT, EP_TIDE_IN,   \
                                  TIDE_REPORT, 1),                                                                \
         TUD_HID_INOUT_DESCRIPTOR(ITF_VIAL, 0, HID_ITF_PROTOCOL_NONE, sizeof(desc_vial), EP_VIAL_OUT, EP_VIAL_IN,   \
-                                 VIAL_REPORT, 1)
+                                 VIAL_EP_SIZE, 1)
 
 #define LEN_HID_ONLY (TUD_CONFIG_DESC_LEN + 2 * TUD_HID_DESC_LEN + 2 * TUD_HID_INOUT_DESC_LEN)
 #define LEN_WITH_CDC (LEN_HID_ONLY + TUD_CDC_DESC_LEN)
