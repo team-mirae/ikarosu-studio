@@ -233,6 +233,11 @@ future caller cannot bypass them.
 rule would have taken it for PFU's updater. A PFU device counts as the updater only if `0xFF00` is its only vendor
 page; a device with `0xFF60` is an application. More than one matching keyboard is refused (firmup.md).
 
+**D-FLASH-SELECT: `--pfu-pid` narrows the match to one PFU product ID.** The user's backup keyboard during the
+first install is another PFU keyboard (`04fe:0022`), which the one-keyboard rule would refuse. The option is an
+explicit user choice; it filters every scan (start, the wait for the updater, the wait for the new image), and
+usage pages still decide application vs updater. The Studio JIS is `0015` in both modes `(JIS)`.
+
 **D-FLASH-PRIVACY: no serial numbers or tty names in output.** macOS names CDC ports after the USB serial number, and
 ours is the chip UID; the flasher refers to the console by its USB IDs and never prints the path.
 

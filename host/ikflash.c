@@ -23,9 +23,11 @@
 static void usage(void)
 {
     fprintf(stderr,
-            "usage: ikflash [--execute] <image>\n"
-            "       ikflash [--execute] --container [--allow-model <model>] <PFU container>\n"
-            "Without --execute nothing is sent to the keyboard.\n");
+            "usage: ikflash [--execute] [--pfu-pid <hex>] <image>\n"
+            "       ikflash [--execute] [--pfu-pid <hex>] --container [--allow-model <model>] <PFU container>\n"
+            "Without --execute nothing is sent to the keyboard.\n"
+            "--pfu-pid: consider only PFU (04fe) devices with this product ID, e.g. 0015 for the Studio JIS,\n"
+            "           when another PFU keyboard must stay plugged in.\n");
     exit(2);
 }
 
@@ -51,12 +53,22 @@ static void print_plan(const char *file, const uint8_t *img, size_t len)
     hexreq("Exit         ", r, ik_req_exit(r));
 }
 
+static long pfu_pid = -1; /* --pfu-pid: -1 = every PFU product ID */
+
+/* Every scan goes through the --pfu-pid filter, so the refusal of a second keyboard and the waits for the updater
+ * and for the new image all see the same narrowed set (DECISIONS.md, D-FLASH-SELECT). */
 static int scan(ik_found *f)
 {
     int n = ik_usb_scan(f, MAX_FOUND);
-    if (n < 0)
+    if (n < 0) {
         fprintf(stderr, "ikflash: cannot enumerate USB devices\n");
-    return n;
+        return n;
+    }
+    int k = 0;
+    for (int i = 0; i < n; i++)
+        if (pfu_pid < 0 || f[i].vid != 0x04FE || f[i].pid == pfu_pid)
+            f[k++] = f[i];
+    return k;
 }
 
 /* Waits for exactly one updater interface; returns its index in f or -1. */
@@ -98,6 +110,12 @@ int main(int argc, char **argv)
             container = 1;
         else if (strcmp(argv[i], "--allow-model") == 0 && i + 1 < argc)
             allow_model = argv[++i];
+        else if (strcmp(argv[i], "--pfu-pid") == 0 && i + 1 < argc) {
+            char *end;
+            pfu_pid = strtol(argv[++i], &end, 16);
+            if (*end || pfu_pid < 0 || pfu_pid > 0xFFFF)
+                usage();
+        }
         else if (argv[i][0] == '-' || file)
             usage();
         else
@@ -138,6 +156,8 @@ int main(int argc, char **argv)
     int n = scan(f);
     if (n < 0)
         return 1;
+    if (pfu_pid >= 0)
+        printf("selection     PFU devices with product ID %04lx only\n", pfu_pid);
     printf("keyboards     %d found\n", n);
     for (int i = 0; i < n; i++)
         printf("  %04x:%04x  %s\n", f[i].vid, f[i].pid, ik_dev_kind_name(f[i].kind));
