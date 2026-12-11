@@ -15,7 +15,8 @@ is a dry run that prints the plan; writing needs an explicit `--execute`-style f
 |---|---|---|---|
 | Stock application | `04fe:0015` on our unit `(JIS)`; `04fe:0016` on the US A2 `(US)` | vendor HID, usage page `0xFF60` (usage `0x61`) | 32-byte input and output, no report ID |
 | PFU updater | `04fe:0015` `(JIS, US)` | vendor HID, usage page `0xFF00` (usage `0x01`); the only interface | 64-byte input and output, no report ID |
-| Our diagnostic image | `1209:0001` ([console.md](console.md)) | CDC-ACM serial | — |
+| Our diagnostic image | `1209:494B` ([console.md](console.md)) | CDC-ACM serial | — |
+| Our keyboard firmware (later) | `1209:494C` | defined by its own spec | — |
 | ST ROM DFU | `0483:df11` | — | never touched by the flasher |
 
 - **Match by VID `0x04FE` and usage page, never by PID**: the application and the updater share `04fe:0015` on our

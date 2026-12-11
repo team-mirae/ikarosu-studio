@@ -11,8 +11,10 @@ work against our image unchanged (REENGINEER.md, Phase 3).
 
 - Full-speed device, one CDC-ACM function (communication interface with its notification endpoint, data
   interface with bulk IN and OUT, 64-byte packets). No HID interface in milestone 1.
-- VID:PID `1209:0001` (pid.codes test ID) `(decided, pending a real ID; see README)`. Never `04fe:*`: nothing may
-  mistake our image for PFU's application or updater.
+- VID:PID `1209:494B` `(decided 2026-12-11)`: our diagnostic image. Our keyboard firmware will be `1209:494C`. Both
+  are requested from pid.codes (VID `0x1209`, open-source PIDs) and free in its registry as of 2026-12-11; until the
+  allocation is accepted, binaries stay on our own bench. Never `04fe:*`: nothing may mistake our images for PFU's
+  application or updater.
 - Strings: manufacturer `ikarosu-studio`, product `HHKB Studio diagnostic`, serial number = the chip UID as 24
   lowercase hex digits (lets hosts tell units apart; the UID never goes into the repository).
 - Bus-powered, 100 mA. No remote wake-up.

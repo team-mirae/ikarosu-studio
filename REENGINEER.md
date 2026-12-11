@@ -69,8 +69,9 @@ marked unverified still need hardware runs.
     Unplugging USB does not fall back to Bluetooth; plugging it in does not switch to USB.
   - **No power saving.** No sleep, idle timeout, auto power-off or low-power modes.
   - **The power button is the only off switch.**
+- 2026-12-11, USB identity: `1209:494B` for the diagnostic image, `1209:494C` for the keyboard firmware (pid.codes
+  VID `0x1209`; to be requested there). Never PFU's `04fe:*`.
 
 ## Open decisions for the user
 
-- USB VID:PID for our images (milestone 1 uses the `1209:0001` test ID).
 - Esc held at reset enters the updater in every image (proposed in [docs/spec/failsafe.md](docs/spec/failsafe.md)).

@@ -26,6 +26,11 @@ command bytes, console command names we choose to keep).
 - Never put a keyboard's serial number, a chip UID, Bluetooth keys or vendor firmware bytes in a spec or a test
   fixture. Checksums, lengths and short fixed fields are fine.
 
+## USB identities of our images
+
+Decided 2026-12-11: `1209:494B` for the diagnostic image, `1209:494C` for the keyboard firmware (pid.codes VID;
+`0x49 0x4B` is ASCII `IK`). Requested from pid.codes; free in its registry on 2026-12-11. Never `04fe:*`.
+
 ## Deliberate differences from stock (all images)
 
 Decided 2026-12-11 (REENGINEER.md, "Decided"). Every spec that touches these says so.
@@ -56,7 +61,5 @@ pads, LEDs, battery and power button.
 
 ## Open decisions for the user
 
-- **USB identity of our images.** Milestone 1 uses the pid.codes test ID `1209:0001` (test use only, as the
-  reference did). A real VID:PID is needed before anyone else runs a binary.
 - **Esc held at reset enters the updater** ([failsafe.md](failsafe.md)). Proposed for every image from milestone 1
   on; the reference prober has no key escape. Say if you want a different key, or none in the diagnostic image.
