@@ -1,5 +1,5 @@
 /*
- * ikflash: install an application image through PFU's updater (docs/spec/firmup.md). macOS.
+ * ikflash: install an application image through PFU's updater (docs/spec/firmup.md). macOS and Linux.
  *
  * Dry run by default: checks the file, prints the plan and the keyboards it can see, sends nothing.
  * Only --execute sends anything to a keyboard.
@@ -10,7 +10,6 @@
 #include "usb_host.h"
 #include "util.h"
 
-#include <CoreFoundation/CoreFoundation.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -86,7 +85,7 @@ static int wait_for_updater(ik_found *f, int seconds)
         }
         if (count == 1)
             return at;
-        CFRunLoopRunInMode(kCFRunLoopDefaultMode, 0.25, false);
+        ik_usb_wait_ms(250);
     }
     return -1;
 }
@@ -245,7 +244,7 @@ int main(int argc, char **argv)
     printf("installed; waiting for the new image\n");
 
     for (int i = 0; i < WAIT_NEW_IMAGE_S * 4; i++) {
-        CFRunLoopRunInMode(kCFRunLoopDefaultMode, 0.25, false);
+        ik_usb_wait_ms(250);
         n = scan(f);
         for (int k = 0; k < n; k++) {
             if (f[k].kind != IK_DEV_UPDATER) {

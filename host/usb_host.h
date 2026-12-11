@@ -24,6 +24,9 @@ typedef struct {
 
 const char *ik_dev_kind_name(ik_dev_kind k);
 
+/* Waits about ms milliseconds, letting the OS deliver device notifications meanwhile (macOS run loop). */
+void ik_usb_wait_ms(int ms);
+
 /* Lists every matching interface; returns the count (at most max), or -1 on error. */
 int ik_usb_scan(ik_found *out, int max);
 

@@ -39,6 +39,8 @@ const char *ik_dev_kind_name(ik_dev_kind k)
     return "?";
 }
 
+void ik_usb_wait_ms(int ms) { CFRunLoopRunInMode(kCFRunLoopDefaultMode, ms / 1000.0, false); }
+
 static int num_prop(IOHIDDeviceRef d, CFStringRef key, long *out)
 {
     CFTypeRef v = IOHIDDeviceGetProperty(d, key);

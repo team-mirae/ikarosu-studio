@@ -4,9 +4,14 @@ CFLAGS  ?= -O2 -g -Wall -Wextra -Werror -std=c11 -D_DEFAULT_SOURCE -D_DARWIN_C_S
 B       := build
 COMMON  := image.c elf.c container.c firmup.c util.c ../common/crc32.c
 
-all: $(B)/ikpack
+all: $(B)/ikpack $(B)/ikflash
+
 ifeq ($(shell uname -s),Darwin)
-all: $(B)/ikflash
+USB_BACKEND := usb_macos.c
+USB_LIBS    := -framework IOKit -framework CoreFoundation
+else
+USB_BACKEND := usb_linux.c
+USB_LIBS    :=
 endif
 
 $(B):
@@ -15,8 +20,8 @@ $(B):
 $(B)/ikpack: ikpack.c $(COMMON) | $(B)
 	$(CC) $(CFLAGS) -o $@ $^
 
-$(B)/ikflash: ikflash.c usb_macos.c $(COMMON) | $(B)
-	$(CC) $(CFLAGS) -o $@ $^ -framework IOKit -framework CoreFoundation
+$(B)/ikflash: ikflash.c $(USB_BACKEND) $(COMMON) | $(B)
+	$(CC) $(CFLAGS) -o $@ $^ $(USB_LIBS)
 
 clean:
 	rm -rf $(B)
