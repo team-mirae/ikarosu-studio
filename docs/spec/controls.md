@@ -27,12 +27,14 @@ part of the stored keymap, so it MUST NOT change once released; new controls go 
 | 26 | `7E1A` | Stick slower | sensitivity one level down |
 | 27–36 | `7E1B`–`7E24` | Stick 1–10 | sensitivity level 1–10 |
 | 37–39 | `7E25`–`7E27` | Accel on / off / toggle | pointer acceleration |
+| 40 | `7E28` | Pair | pair the current Bluetooth profile: the one selected last, profile 1 if none yet |
 
 Every control acts on key **press** and does nothing on release or auto-repeat. An unknown custom code does nothing.
 
-## Output and Bluetooth (0–9)
+## Output and Bluetooth (0–9, 40)
 
-Explicit only `(decided)`: the output changes on these keys and on nothing else. Unplugging USB does not fall back
+Default keys, as on the HHKB Hybrid and ikarosu: Fn+Ctrl+1–4 (BT 1–4), Fn+Ctrl+0 (USB), Fn+Ctrl+Q (Pair)
+([keymap.md](keymap.md)). Explicit only `(decided)`: the output changes on these keys and on nothing else. Unplugging USB does not fall back
 to Bluetooth; plugging it in does not switch to USB. Selecting an output releases every key held on the old one
 first. Pairing, profile storage and the battery display are specified with the Bluetooth link and LEDs; until those
 specs exist these keys do nothing.

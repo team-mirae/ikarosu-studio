@@ -17,7 +17,7 @@ definition is [vial.json](vial.json), part of this spec: the firmware embeds it 
     below the bottom row;
   - the pointing stick as a decal (drawn, not a key) between G, H and B.
 - 80 keys in all. Phantom, unused and DIP-switch positions are not shown.
-- 40 custom keycodes, `0x7E00`–`0x7E27`, defined in [controls.md](controls.md); their order in the file is their
+- 41 custom keycodes, `0x7E00`–`0x7E28`, defined in [controls.md](controls.md); their order in the file is their
   code.
 - Which pad sends which pair, and which key of a pair is which direction, follows stock's pad positions as far as
   we know them `(unverified: swipe each pad under stock firmware with a key tester to confirm)`. If stock differs,
@@ -67,7 +67,8 @@ ikarosu's convention (team-mirae/ikarosu, `docs/presence.md`) `(decided)`:
 
 1. vial.json parses; matrix `8 × 15`; 80 keys with a `row,col` label plus one decal; every label is a position in
    [matrix.md](matrix.md) or a virtual position; no position appears twice.
-2. `customKeycodes` has 40 entries; entry 0 is `Output USB`, entry 25 `Stick faster`, entry 39 `Accel toggle`.
+2. `customKeycodes` has 41 entries; entry 0 is `Output USB`, entry 25 `Stick faster`, entry 39 `Accel toggle`,
+   entry 40 `Pair`.
 3. Get protocol version (`0x01`) → `00 09`. Vial get keyboard id (`FE 00`) → `06 00 00 00` then
    `c5 ff 30 ed 58 20 a5 4b`. Get layer count (`0x11`) → `04`.
 4. Get keycode (`0x04`) layer 0, row 4, column 0 → `52 21` with the default keymap.

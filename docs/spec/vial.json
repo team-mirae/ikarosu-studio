@@ -207,6 +207,11 @@
    "name": "Accel toggle",
    "title": "Toggle pointer acceleration",
    "shortName": "Accel\ntoggle"
+  },
+  {
+   "name": "Pair",
+   "title": "Pair the current Bluetooth profile (the last one selected)",
+   "shortName": "Pair"
   }
  ],
  "layouts": {

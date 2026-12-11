@@ -16,8 +16,8 @@ the stock keymap maps onto ours, and where the keymap lives. Vial reads and edit
 - Layer behaviour (momentary layer keys, transparency, which layer a held key's release uses) follows QMK semantics
   and is detailed in the key-processing spec (later). The default keymap uses: `0x0001` transparent, `0x0000` no
   key, basic HID usages, `0x52 2n` momentary layer `n`, `0x0329` (Ctrl+Shift+Esc), `0x0450`/`0x044F` (Alt+←/→),
-  consumer and system codes `0x00A5`–`0x00B0` and mouse codes `0x00D1`–`0x00DC`. Our custom codes `0x7E00`–`0x7E27` ([controls.md](controls.md)) have no
-  default position; Vial places them.
+  consumer and system codes `0x00A5`–`0x00B0` and mouse codes `0x00D1`–`0x00DC`. Our custom codes `0x7E00`–`0x7E28` ([controls.md](controls.md)): only the Control layer
+  uses them by default.
 
 ## Stock numbering → ours
 
@@ -32,17 +32,19 @@ import a stock keymap:
 | `0x0100`–`0x1FFF` (key with modifiers) | same value |
 | `0x510n` (momentary layer `n`) | `0x522n` |
 | `0x5F00`–`0x5FBF` (PFU's own codes: Bluetooth, profiles, pads; meanings unknown) | no equivalent (`0x0000`) |
-| `0x5FC0`–`0x5FE7` (our custom codes, stored by our firmware) | `0x7E00`–`0x7E27` |
+| `0x5FC0`–`0x5FE8` (our custom codes, stored by our firmware) | `0x7E00`–`0x7E28` |
 | anything else | `0x0000` |
 
 ## Default keymap
 
-Layers 0, 1 and 3 are stock's first settings block (Windows layout) translated, with the thumb buttons set to
-left button / Scroll / right button `(decided)`. Layer 2 is the **Scroll layer**: transparent everywhere; while it
+Layers 0 and 1 are stock's first settings block (Windows layout) translated, with the thumb buttons set to left
+button / Scroll / right button, both Fn keys on layer 1, and Ctrl on the Fn layer reaching layer 3, as in ikarosu
+`(decided)`. Layer 3 is the **Control layer**: Fn+Ctrl+1–4 select Bluetooth profile 1–4, Fn+Ctrl+0 selects USB,
+Fn+Ctrl+Q pairs the current Bluetooth profile ([controls.md](controls.md)) `(decided)`. Layer 2 is the **Scroll layer**: transparent everywhere; while it
 is active the pointing stick scrolls instead of moving the pointer ([controls.md](controls.md#scroll-layer))
 `(decided)`. Hex, row by row, columns 0–14.
 
-Layer 0 (base). Fn = `MO(1)` at (4,0), right Fn = `MO(3)` at (4,10); thumbs: left = mouse button 1 (`0x00D1`),
+Layer 0 (base). Fn = `MO(1)` at (4,0) and right Fn = `MO(1)` at (4,10); thumbs: left = mouse button 1 (`0x00D1`),
 middle = `MO(2)` (Scroll), right = mouse button 2 (`0x00D2`), the same on every layer; pad positions as stock (↑↓ (5,11)/(5,12), ←→ (6,11)/(6,12), wheel ←→ (7,3)/(7,4), wheel ↑↓
 (7,11)/(7,12)):
 
@@ -51,18 +53,19 @@ r0  0029 001e 001f 0020 0021 0022 0023 0024 0025 0026 0027 002d 002e 004c 002a
 r1  002b 0014 001a 0008 0015 0017 001c 0018 000c 0012 0013 002f 0030 0000 0089
 r2  00e0 0004 0016 0007 0009 000a 000b 000d 000e 000f 0033 0034 0032 0000 0028
 r3  00e1 001d 001b 0006 0019 0005 0011 0010 0036 0037 0038 0087 0052 00e5 0000
-r4  5221 0035 00e3 00e2 0091 002c 0090 0088 0000 00e6 5223 0050 0051 004f 0000
+r4  5221 0035 00e3 00e2 0091 002c 0090 0088 0000 00e6 5221 0050 0051 004f 0000
 r5  0000 0000 0000 0000 00d1 5222 00d2 0000 0000 0000 0000 0052 0051 0000 0000
 r6  0000 0000 0000 0000 0000 0000 0000 0000 0000 0000 0000 0050 004f 0000 0000
 r7  0000 0000 0000 00db 00dc 0000 0000 0000 0000 0000 0000 00d9 00da 0000 0000
 ```
 
-Layer 1 (Fn): F-keys, BS ↔ Delete swapped, navigation on the right, volume and eject on A–F, system power at Esc:
+Layer 1 (Fn): F-keys, BS ↔ Delete swapped, navigation on the right, volume and eject on A–F, system power at Esc,
+Ctrl = `MO(3)` (so Ctrl+arrow-style combinations under Fn are not available, as in ikarosu):
 
 ```
 r0  00a5 003a 003b 003c 003d 003e 003f 0040 0041 0042 0043 0044 0045 002a 004c
 r1  0039 0001 0001 0001 0001 0001 0001 0001 0046 0047 0048 0052 0001 0001 0049
-r2  0001 00aa 00a9 00a8 00b0 0001 0055 0054 004a 004b 0050 004f 0001 0001 0058
+r2  5223 00aa 00a9 00a8 00b0 0001 0055 0054 004a 004b 0050 004f 0001 0001 0058
 r3  0001 0001 0001 0001 0001 0001 0057 0056 004d 004e 0051 0001 00e5 0001 0001
 r4  0001 0035 00e3 00e2 0091 0001 0090 0088 0001 00e6 0000 004c 00e7 00e4 0001
 r5  0000 0000 0000 0000 00d1 5222 00d2 0000 0000 0000 0000 0052 0051 0000 0000
@@ -83,20 +86,20 @@ r6  0001 0001 0001 0001 0001 0001 0001 0001 0001 0001 0001 0001 0001 0001 0001
 r7  0001 0001 0001 0001 0001 0001 0001 0001 0001 0001 0001 0001 0001 0001 0001
 ```
 
-Layer 3 (right Fn): like layer 1, with PgUp / Home / PgDn / End on the arrows:
+Layer 3 (Control, Fn+Ctrl held): transparent except 1–4 (`0x7E01`–`0x7E04`), 0 (`0x7E00`) and Q (`0x7E28`):
 
 ```
-r0  00a5 003a 003b 003c 003d 003e 003f 0040 0041 0042 0043 0044 0045 0001 004c
-r1  0039 0001 0001 0001 0001 0001 0001 0001 0046 0047 0048 0052 0001 0001 0049
-r2  0001 00aa 00a9 00a8 00b0 0001 0055 0054 004a 004e 0050 004f 0001 0001 0058
-r3  0001 0001 0001 0001 0001 0001 0057 0056 004d 004e 0051 0001 004b 0001 0001
-r4  0001 0035 00e3 00e2 008b 0001 008a 0088 0001 0001 0000 004a 004e 004d 0001
-r5  0000 0000 0000 0000 00d1 5222 00d2 0000 0000 0000 0000 0052 0051 0000 0000
-r6  0000 0000 0000 0000 0000 0000 0000 0000 0000 0000 0000 0050 004f 0000 0000
-r7  0000 0000 0000 00db 00dc 0000 0000 0000 0000 0000 0000 00d9 00da 0000 0000
+r0  0001 7e01 7e02 7e03 7e04 0001 0001 0001 0001 0001 7e00 0001 0001 0001 0001
+r1  0001 7e28 0001 0001 0001 0001 0001 0001 0001 0001 0001 0001 0001 0001 0001
+r2  0001 0001 0001 0001 0001 0001 0001 0001 0001 0001 0001 0001 0001 0001 0001
+r3  0001 0001 0001 0001 0001 0001 0001 0001 0001 0001 0001 0001 0001 0001 0001
+r4  0001 0001 0001 0001 0001 0001 0001 0001 0001 0001 0001 0001 0001 0001 0001
+r5  0001 0001 0001 0001 0001 0001 0001 0001 0001 0001 0001 0001 0001 0001 0001
+r6  0001 0001 0001 0001 0001 0001 0001 0001 0001 0001 0001 0001 0001 0001 0001
+r7  0001 0001 0001 0001 0001 0001 0001 0001 0001 0001 0001 0001 0001 0001 0001
 ```
 
-Stock's other three settings blocks (a Mac-style block with ◇ and Alt swapped, and two more) are not defaults;
+Stock's right-Fn layer is not kept: its keys repeat layer 1. Stock's other three settings blocks (a Mac-style block with ◇ and Alt swapped, and two more) are not defaults;
 the import below can take any of them.
 
 ## Import from stock
@@ -128,8 +131,10 @@ The keymap lives where stock keeps it: **settings block 1 of the EEPROM, in stoc
 
 ## Test vectors
 
-1. Default layer 0, (0,0) → `0x0029` (Esc); (4,0) → `0x5221`; (5,5) → `0x5222`; (7,11) → `0x00D9`.
+1. Default layer 0, (0,0) → `0x0029` (Esc); (4,0) and (4,10) → `0x5221`; (5,5) → `0x5222`; (7,11) → `0x00D9`.
 2. Translation: stock `0x5103` → `0x5223`; `0x00F4` → `0x00D1`; `0x00FB` → `0x00DB`; `0x0450` → `0x0450`;
    `0x5FA4` → `0x0000`.
 3. With layer 2 held (middle thumb), A → transparent → `0x0004`; the stick scrolls.
 4. (5,6) on every layer → `0x00D2` (right button); stock's `0x00F6` there is replaced.
+5. Fn+Ctrl+2: layer 1 (2,0) → `0x5223`, layer 3 (0,2) → `0x7E02` (BT 2). Fn+Ctrl+Q → `0x7E28`. Fn+Ctrl+W →
+   transparent → layer 1's (1,2) → `0x0001` → layer 0 → W.
