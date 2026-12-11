@@ -66,9 +66,10 @@ console with chip info, flash dump, I²C scan and EEPROM read. No keyboard funct
 | [vial.md](vial.md), [vial.json](vial.json) | Vial definition and protocol for the keyboard firmware | written 2026-12-11 |
 | [tide.md](tide.md) | bada-tide v2.1 on the keyboard firmware (ikarosu's protocol, Studio transport) | written 2026-12-11 |
 | [stick.md](stick.md) | pointing stick: `PA1` power, PS/2 link and timing, stock's init sequence, packet decode and resync, axis orientation, full scale and top speed, absent-stick handling | written 2026-12-11 |
+| [bluetooth.md](bluetooth.md) | the nRF52 on `USART2`: framing, commands and events, acks and retries, `PB6` wake pulse, start-up, slots and the output controls, passkey entry, HID over Bluetooth, battery level, nRF52 emulator model | written 2026-12-11 |
+| [power.md](power.md) | VBUS sense (`PC5`), battery measurement (`PD2`/`PA0`), bands and display, staying on with batteries, stock's Shutdown "off" and the power button | written 2026-12-11 |
 
-Still to write: USB HID, Bluetooth link, gesture pads, LEDs, battery and power button, key
-processing.
+Still to write: USB HID, gesture pads, LEDs, key processing.
 
 ## Open decisions for the user
 

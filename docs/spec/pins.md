@@ -25,14 +25,14 @@ tables `(likely, per the dmk notes)`. Only the I²C bus and USB are confirmed on
 
 | Pin | Role | Direction / electrical | Confidence | Milestone 1 |
 |---|---|---|---|---|
-| `PA0` | battery voltage, ADC1 input 5, through a divider enabled by `PD2` | analog input | `(stock)` | untouched |
+| `PA0` | battery voltage, ADC1 input 5 (10-bit), through a divider enabled by `PD2`; `V = m × 1.81 × 3.831 / 1024` ([power.md](power.md#battery-measurement)) | analog input | `(stock)` | untouched |
 | `PA1` | pointing-stick power enable, active low | open-drain; external pull-up (US survey: high under both pulls) | `(stock; US survey)` | untouched (stick off) |
-| `PA2` | `USART2` TX to the Bluetooth nRF52, 115200 8N1, AF7 | output | `(stock; US observed)` | untouched |
-| `PA3` | `USART2` RX from the nRF52 | input | `(stock; US observed)` | untouched |
+| `PA2` | `USART2` TX to the Bluetooth nRF52, 115200 8N1, AF7; frames `FD len type …` ([bluetooth.md](bluetooth.md)); pull-up in stock's Shutdown | output | `(stock; US observed)` | untouched |
+| `PA3` | `USART2` RX from the nRF52, frames `FA len type …`; pull-up in stock's Shutdown | input | `(stock; US observed)` | untouched |
 | `PA4`–`PA7` | status LED select, LED 1–4 left to right, active low | open-drain only, never push-pull | `(stock; US observed)` | untouched |
 | `PA8`, `PA9`, `PA10` | status LED colour R, G, B, active low (stock: `TIM1` CH1–3 PWM, AF1) | open-drain only, never push-pull | `(stock; US observed)` | untouched |
 | `PA11`, `PA12` | USB D−, D+ | USB | `(JIS)` | USB |
-| `PA13` | SWDIO; stock drives it push-pull low from early start-up on, role unknown; first candidate for what frees `PB13` ([below](#what-stock-sets-up-before-the-first-scan)) | — | `(stock)` role `(open)` | untouched (never reconfigure) |
+| `PA13` | SWDIO; stock drives it push-pull low from early start-up on and gives it a pull-up only in Shutdown ([power.md](power.md#stocks-off-and-the-power-button)); driving it low frees `PB13` `(JIS, 2026-12-11)`; maybe a supply enable | — | `(stock; JIS)` role `(open)` | untouched (never reconfigure) |
 | `PA14` | SWCLK; also the LED supply gate, high = LEDs powered | push-pull when used as the gate | `(stock; US observed)` | untouched (LEDs stay dark) |
 | `PA15` | matrix row 6 | open-drain low when scanned | `(stock)` | untouched |
 | `PB0` | Side Right pad (`0x0B`) interrupt, active low, released by any transfer to that pad | input, no pull (pad drives open-drain; external pull-up) | `(US observed)` | untouched |
@@ -41,14 +41,14 @@ tables `(likely, per the dmk notes)`. Only the I²C bus and USB are confirmed on
 | `PB3` | Front Left pad (`0x09`) interrupt | as `PB0` | `(US observed)` | untouched |
 | `PB4` | pointing-stick PS/2 data | open-drain | `(stock)` | untouched |
 | `PB5` | pointing-stick PS/2 clock (stock: falling-edge interrupt) | open-drain | `(stock)` | untouched |
-| `PB6` | control line to the nRF52: low during stock's start-up and during factory test, released otherwise ([below](#pb6-and-the-nrf52)) | open-drain, no internal pull; never read | `(stock)` role `(open)` | untouched |
+| `PB6` | nRF52 wake line, active low: wakes an nRF52 in System OFF; low during stock's start-up and during factory test, released otherwise ([below](#pb6-and-the-nrf52), [bluetooth.md](bluetooth.md#pb6)) | open-drain, no internal pull; never read | `(stock)` role `(likely)` | untouched |
 | `PB7` | EEPROM write protect (stock drives it low around writes) | output | `(stock)` polarity `(open)` | untouched |
 | `PB8` | I²C SCL | open-drain, external pull-up | `(JIS)` | bus commands only ([i2c.md](i2c.md)) |
 | `PB9` | I²C SDA | open-drain, external pull-up | `(JIS)` | bus commands only |
 | `PB10`–`PB15` | matrix rows 5, 4, 3, 2, 1, 0 (`PB15` = row 0); `PB13` (row 2) is held low by something on the board ([matrix.md](matrix.md#row-2-pb13-held-low)) | open-drain low when scanned, input with pull-up otherwise | `(stock)`; `PB13` low `(JIS, US)` | `PB15` only, in the Esc check |
-| `PC0`–`PC4`, `PC6`–`PC15` | matrix columns (order below) | input with pull-up when scanned | `(stock)` | `PC15` only, in the Esc check |
-| `PC5` | USB VBUS sense (stock also uses it as a standby wake pin) | input | `(stock)` | untouched |
-| `PD2` | battery divider enable, active low | open-drain | `(stock)` | untouched |
+| `PC0`–`PC4`, `PC6`–`PC15` | matrix columns (order below); `PC13` (column 14) is also stock's Shutdown wake-up pin 2, falling edge, probably the power button's ([power.md](power.md#stocks-off-and-the-power-button)) | input with pull-up when scanned | `(stock)` | `PC15` only, in the Esc check |
+| `PC5` | USB VBUS sense, **high = VBUS present**; stock's Shutdown wake-up pin 5, rising edge ([power.md](power.md#vbus-sense-pc5)) | digital input, no pull | `(stock)` | untouched |
+| `PD2` | battery divider enable, active low: low 10 ms before and during the ten samples, released otherwise | open-drain | `(stock)` | untouched |
 | `PH0`, `PH1` | crystal `Y1` (12 MHz on US `(US)`; unverified on JIS) | oscillator | `(US)` | untouched |
 | `PH3` | BOOT0; low in use, held high by SW1 while pressed | input | `(US)` | untouched |
 | NRST | reset; SW1 under the space bar pulls it | — | `(US)` | — |
@@ -135,12 +135,13 @@ on it.
   - `xx = 02`, "Exit DUT": a command frame to the nRF52, then `PB6` released for 1000 ms nominal, then driven low
     again, and it stays low until the next reset.
   - `xx = 01`: a command frame only; `PB6` untouched.
-- **Role `(open)`:** an STM32 → nRF52 signal that is low during start-up and factory test. It cannot be the
-  nRF52's reset in the plain sense, because stock talks to the nRF52 over the UART while holding it low ("Enter
-  DUT"). Wake, mode-select or "STM32 ready" all fit.
-- **Our images:** leave `PB6` in its reset state (analog, high-impedance), which equals stock's released state
-  except for the start-up pulse. Whether the keyboard firmware reproduces the pulse is for the Bluetooth spec;
-  until then, never drive it, and never enter or exit DUT.
+- **Role `(likely)`: the nRF52's wake line.** Before stock shuts the STM32 down it sends the nRF52 into System OFF,
+  where the nRF52 wakes only when one of its pins (input, pull-up, "sense low") is pulled low `(stock: nRF52
+  side)`; `PB6` is the only STM32 output that goes low at every start. It is not a plain reset: stock talks to the
+  nRF52 over the UART while holding it low ("Enter DUT").
+- **Our images:** the keyboard firmware gives the start-up pulse (10 ms low, then released) and never drives `PB6`
+  otherwise ([bluetooth.md](bluetooth.md#pb6)); the diagnostic image leaves it in its reset state. Never enter or
+  exit DUT.
 
 ## Edge cases
 

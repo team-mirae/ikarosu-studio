@@ -108,18 +108,22 @@ Decoded from one dump `(JIS)`; meaning of fields is `(likely)` unless marked.
 | `0x1E00`–`0x2CFF` | settings block 3 |
 | `0x2D00`–`0x3BFF` | settings block 4 |
 | `0x3C00`–`0x7F57` | zero on stock; our firmware uses `0x3C00`–`0x5A8F` (settings record, profile slots, [keymap.md](keymap.md#storage)) |
-| `0x7F58`–`0x7F59` | two non-zero bytes, meaning `(open)` |
+| `0x7F58`–`0x7F59` | stock's Bluetooth slot-recency word, 16-bit little-endian, one nibble per slot, low nibble = the slot connected most recently; `0x4321` after stock clears all bonds `(stock)`. Our unit: `14 32` (slot 4 last, then 1, 2, 3) `(JIS)`. Never written by us |
 | `0x7F5A`–`0x7F7F` | zero |
 | `0x7F80`–`0x7FC7` | factory identity block: the model string `PD-ID120B`, the firmware version string `B209`, the revision `A4`, other short strings **including the serial number**, a few bytes. Never quote it, log it to a shared place, commit it or put it in a fixture |
 | `0x7FC8`–`0x7FFF` | `0xFF` |
 
 The four blocks are probably the four keymap profiles stock offers (its strings mention profiles) `(likely)`.
 
+**Bluetooth pairing data is not in the EEPROM.** Bonds and keys live in the nRF52's own flash
+([bluetooth.md](bluetooth.md#where-pairing-data-lives)); the STM32 never hands any to the nRF52. Stock keeps only
+the two Bluetooth items above here.
+
 ### One settings block (`0xF00` bytes)
 
 | Offset | Contents |
 |---|---|
-| `+0x00`–`+0x35` | header, 54 bytes. In all four blocks `+0x23`–`+0x25` = `25 12 05`. Block 1 alone also has `+0x00`–`+0x01` = `e9 fe`, `+0x07` = `ff`, `+0x13` = `08`, `+0x29`–`+0x2A` = `03 0a`; maybe global settings or a validity mark kept in block 1 `(open)`. No checksum found (8- and 16-bit sums tried) `(open)` |
+| `+0x00`–`+0x35` | header, 54 bytes. In all four blocks `+0x23`–`+0x25` = `25 12 05`. Block 1 alone also has `+0x00`–`+0x01` = `e9 fe`, `+0x07` = `ff`, `+0x13` = `08`, `+0x29`–`+0x2A` = `03 0a`; maybe global settings or a validity mark kept in block 1 `(open)`. No checksum found (8- and 16-bit sums tried) `(open)`. In block 1, `+0x13`–`+0x16` is stock's keyboard-settings word (32-bit little-endian): bits 0–2 = the output selected when stock last saved, 0 USB, 1–4 Bluetooth slot `(stock)`; bits 3–5 and above `(open)`. Our unit: `08` = USB `(JIS)` |
 | `+0x36`–`+0x3F5` | keymap: 4 layers × 8 rows × 15 columns × 2 bytes |
 | `+0x3F6`–`+0xEFF` | zero |
 

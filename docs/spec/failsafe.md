@@ -48,8 +48,10 @@ Path 6 is why start-up must reach the watchdog arm (step 4 in platform.md) with 
 - Once configured, the deadline is gone for the rest of the run: suspend, bus reset, unplug and replug are not
   failures.
 - Milestone 1 counts unconditionally. On battery with no USB host this sends the diagnostic image to the updater
-  after 20 s; that is accepted for a USB-only diagnostic image. Keyboard images will count only while VBUS is
-  present, once `PC5` is verified ([pins.md](pins.md)); until then they MUST NOT ship.
+  after 20 s; that is accepted for a USB-only diagnostic image. Keyboard images MUST count only while VBUS is
+  present: `PC5` as a digital input, high = VBUS ([power.md](power.md#vbus-sense-pc5)); the 20 s restart each time
+  VBUS appears and the count stops for good once the host has configured the device. Without this an image on
+  batteries ends in the updater 20 s after start and waits there for ever.
 
 ## 3. Faults
 
