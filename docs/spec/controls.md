@@ -88,7 +88,18 @@ is never lost.
 | top speed `M` | tuned on hardware, counts/s at level 5 `(open)` | 8,000 points/s |
 | linear gain `V_lin` | chosen so that both modes give the same speed at `r` = 0.5 `(decided)` | — |
 
-Scrolling through the stick (a later spec) uses the same curve scaled by 0.4.
+## Scroll layer
+
+While layer 2 is active (by default: the middle thumb button held, `MO(2)`), the stick scrolls instead of moving
+the pointer `(decided)`:
+
+- Same deflection, curve, acceleration setting and sensitivity level as the pointer, scaled by 0.4, emitted as
+  wheel (vertical) and horizontal-wheel counts with the same remainder carrying.
+- Push away from you = scroll up (positive wheel); push right = scroll right. The host's natural-scrolling setting
+  applies on top.
+- Entering or leaving the layer clears the remainder, so no stray step carries over. Pointer motion and scrolling
+  are never sent together.
+- Keys still type while it is active (the layer is transparent).
 
 ## Persistence
 

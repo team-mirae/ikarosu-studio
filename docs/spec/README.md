@@ -70,7 +70,5 @@ processing.
 
 ## Open decisions for the user
 
-- **Default layer 2** ([keymap.md](keymap.md)): where our controls sit is a proposal.
-
 - **Esc held at reset enters the updater** ([failsafe.md](failsafe.md)). Proposed for every image from milestone 1
   on; the reference prober has no key escape. Say if you want a different key, or none in the diagnostic image.

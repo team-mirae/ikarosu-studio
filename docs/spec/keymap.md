@@ -37,12 +37,13 @@ import a stock keymap:
 
 ## Default keymap
 
-Layers 0, 1 and 3 are stock's first settings block (Windows layout) translated; layer 2 keeps stock's
-non-PFU entries and puts our controls where stock had its own codes `(decided, proposal)`. Hex, row by row,
-columns 0–14.
+Layers 0, 1 and 3 are stock's first settings block (Windows layout) translated, with the thumb buttons set to
+left button / Scroll / right button `(decided)`. Layer 2 is the **Scroll layer**: transparent everywhere; while it
+is active the pointing stick scrolls instead of moving the pointer ([controls.md](controls.md#scroll-layer))
+`(decided)`. Hex, row by row, columns 0–14.
 
-Layer 0 (base). Fn = `MO(1)` at (4,0), right Fn = `MO(3)` at (4,10), middle thumb = `MO(2)`; left and right thumb =
-mouse buttons 1 and 3; pad positions as stock (↑↓ (5,11)/(5,12), ←→ (6,11)/(6,12), wheel ←→ (7,3)/(7,4), wheel ↑↓
+Layer 0 (base). Fn = `MO(1)` at (4,0), right Fn = `MO(3)` at (4,10); thumbs: left = mouse button 1 (`0x00D1`),
+middle = `MO(2)` (Scroll), right = mouse button 2 (`0x00D2`), the same on every layer; pad positions as stock (↑↓ (5,11)/(5,12), ←→ (6,11)/(6,12), wheel ←→ (7,3)/(7,4), wheel ↑↓
 (7,11)/(7,12)):
 
 ```
@@ -51,7 +52,7 @@ r1  002b 0014 001a 0008 0015 0017 001c 0018 000c 0012 0013 002f 0030 0000 0089
 r2  00e0 0004 0016 0007 0009 000a 000b 000d 000e 000f 0033 0034 0032 0000 0028
 r3  00e1 001d 001b 0006 0019 0005 0011 0010 0036 0037 0038 0087 0052 00e5 0000
 r4  5221 0035 00e3 00e2 0091 002c 0090 0088 0000 00e6 5223 0050 0051 004f 0000
-r5  0000 0000 0000 0000 00d1 5222 00d3 0000 0000 0000 0000 0052 0051 0000 0000
+r5  0000 0000 0000 0000 00d1 5222 00d2 0000 0000 0000 0000 0052 0051 0000 0000
 r6  0000 0000 0000 0000 0000 0000 0000 0000 0000 0000 0000 0050 004f 0000 0000
 r7  0000 0000 0000 00db 00dc 0000 0000 0000 0000 0000 0000 00d9 00da 0000 0000
 ```
@@ -64,25 +65,22 @@ r1  0039 0001 0001 0001 0001 0001 0001 0001 0046 0047 0048 0052 0001 0001 0049
 r2  0001 00aa 00a9 00a8 00b0 0001 0055 0054 004a 004b 0050 004f 0001 0001 0058
 r3  0001 0001 0001 0001 0001 0001 0057 0056 004d 004e 0051 0001 00e5 0001 0001
 r4  0001 0035 00e3 00e2 0091 0001 0090 0088 0001 00e6 0000 004c 00e7 00e4 0001
-r5  0000 0000 0000 0000 00d1 5222 00d3 0000 0000 0000 0000 0052 0051 0000 0000
+r5  0000 0000 0000 0000 00d1 5222 00d2 0000 0000 0000 0000 0052 0051 0000 0000
 r6  0000 0000 0000 0000 0000 0000 0000 0000 0000 0000 0000 0050 004f 0000 0000
 r7  0000 0000 0000 00db 00dc 0000 0000 0000 0000 0000 0000 00d9 00da 0000 0000
 ```
 
-Layer 2 (middle thumb): BT 1–4 on 1–4, USB on 5, Pair 1–4 on 6–9, Battery on 0; pad toggles Side Left, Front
-Left, Front Right, Side Right on A S D F; stick slower / faster on Z / X, acceleration toggle on C, all pads toggle
-on V; Ctrl+Shift+Esc on Esc, Alt+← / Alt+→ on 英数 / かな, mouse button 2 on Space, Home / PgUp / PgDn / End on the
-arrows; stock's 無変換 / 変換 / 半全 on B / N / M:
+Layer 2 (Scroll, middle thumb held): all transparent, so every key types as on the layer below:
 
 ```
-r0  0329 7e01 7e02 7e03 7e04 7e00 7e05 7e06 7e07 7e08 7e09 0001 0001 0001 0001
+r0  0001 0001 0001 0001 0001 0001 0001 0001 0001 0001 0001 0001 0001 0001 0001
 r1  0001 0001 0001 0001 0001 0001 0001 0001 0001 0001 0001 0001 0001 0001 0001
-r2  0001 7e0f 7e12 7e15 7e18 000a 0001 0001 0001 0001 0001 0001 0001 0001 0001
-r3  0001 7e1a 7e19 7e27 7e0c 008b 008a 0035 0001 0001 0001 0001 004b 0001 0001
-r4  0001 0035 00e3 00e2 0450 00d2 044f 0088 0001 0001 0001 004a 004e 004d 0001
-r5  0000 0000 0000 0000 00d1 5222 00d3 0000 0000 0000 0000 0052 0051 0000 0000
-r6  0000 0000 0000 0000 0000 0000 0000 0000 0000 0000 0000 0050 004f 0000 0000
-r7  0000 0000 0000 00db 00dc 0000 0000 0000 0000 0000 0000 00d9 00da 0000 0000
+r2  0001 0001 0001 0001 0001 0001 0001 0001 0001 0001 0001 0001 0001 0001 0001
+r3  0001 0001 0001 0001 0001 0001 0001 0001 0001 0001 0001 0001 0001 0001 0001
+r4  0001 0001 0001 0001 0001 0001 0001 0001 0001 0001 0001 0001 0001 0001 0001
+r5  0001 0001 0001 0001 0001 0001 0001 0001 0001 0001 0001 0001 0001 0001 0001
+r6  0001 0001 0001 0001 0001 0001 0001 0001 0001 0001 0001 0001 0001 0001 0001
+r7  0001 0001 0001 0001 0001 0001 0001 0001 0001 0001 0001 0001 0001 0001 0001
 ```
 
 Layer 3 (right Fn): like layer 1, with PgUp / Home / PgDn / End on the arrows:
@@ -93,7 +91,7 @@ r1  0039 0001 0001 0001 0001 0001 0001 0001 0046 0047 0048 0052 0001 0001 0049
 r2  0001 00aa 00a9 00a8 00b0 0001 0055 0054 004a 004e 0050 004f 0001 0001 0058
 r3  0001 0001 0001 0001 0001 0001 0057 0056 004d 004e 0051 0001 004b 0001 0001
 r4  0001 0035 00e3 00e2 008b 0001 008a 0088 0001 0001 0000 004a 004e 004d 0001
-r5  0000 0000 0000 0000 00d1 5222 00d3 0000 0000 0000 0000 0052 0051 0000 0000
+r5  0000 0000 0000 0000 00d1 5222 00d2 0000 0000 0000 0000 0052 0051 0000 0000
 r6  0000 0000 0000 0000 0000 0000 0000 0000 0000 0000 0000 0050 004f 0000 0000
 r7  0000 0000 0000 00db 00dc 0000 0000 0000 0000 0000 0000 00d9 00da 0000 0000
 ```
@@ -133,4 +131,5 @@ The keymap lives where stock keeps it: **settings block 1 of the EEPROM, in stoc
 1. Default layer 0, (0,0) → `0x0029` (Esc); (4,0) → `0x5221`; (5,5) → `0x5222`; (7,11) → `0x00D9`.
 2. Translation: stock `0x5103` → `0x5223`; `0x00F4` → `0x00D1`; `0x00FB` → `0x00DB`; `0x0450` → `0x0450`;
    `0x5FA4` → `0x0000`.
-3. With layer 2 held (middle thumb), A → `0x7E0F` (Side Left pad toggle).
+3. With layer 2 held (middle thumb), A → transparent → `0x0004`; the stick scrolls.
+4. (5,6) on every layer → `0x00D2` (right button); stock's `0x00F6` there is replaced.
