@@ -100,6 +100,11 @@ void port_info(port_info_t *o)
 
 uint16_t sim_matrix[7];
 void port_matrix(uint16_t rows[7]) { memcpy(rows, sim_matrix, sizeof sim_matrix); }
+void port_controls(port_controls_t *c)
+{
+    *c = (port_controls_t){.pads = 0x0D, .stick = 5, .profile = 2, .accel = 1, .ansi = 0, .natural_scroll = 1,
+                           .natural_pointing = 1};
+}
 
 void port_enter_updater(void) { sim_last_action = 1; }
 void port_restart(void) { sim_last_action = 2; }

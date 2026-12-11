@@ -160,6 +160,39 @@ void platform_uid_hex(char out[25])
     out[24] = 0;
 }
 
+/* ------------------------------------------------------------------------------------------------- random */
+
+int platform_random(uint8_t *out, unsigned n)
+{
+    if (!(RCC_AHB2ENR & RCC_AHB2_RNG)) {
+        rcc_pulse_reset(&RCC_AHB2RSTR, RCC_AHB2_RNG);
+        RCC_AHB2ENR |= RCC_AHB2_RNG;
+        (void)RCC_AHB2ENR;
+        RNG_CR = RNG_CR_RNGEN;
+    }
+    unsigned zeros = 0;
+    while (n) {
+        uint32_t t = 0;
+        while (!(RNG_SR & RNG_SR_DRDY)) { /* a 32-bit word every few microseconds */
+            if ((RNG_SR & (RNG_SR_CECS | RNG_SR_SECS)) || t >= 10000u)
+                return -1;
+            platform_delay_us(10);
+            t += 10;
+        }
+        if (RNG_SR & (RNG_SR_CECS | RNG_SR_SECS))
+            return -1;
+        uint32_t v = RNG_DR;
+        if (v == 0) { /* RM0394: a zero word can follow a seed error; never use it */
+            if (++zeros > 8)
+                return -1;
+            continue;
+        }
+        for (unsigned i = 0; i < 4 && n; i++, n--)
+            *out++ = (uint8_t)(v >> (8 * i));
+    }
+    return 0;
+}
+
 /* ---------------------------------------------------------------------------------------------- watchdog */
 
 /* LSI 32 kHz / 64 = 500 Hz; 4,000 counts = 8.0 s nominal (failsafe.md: 7-9 s with LSI tolerance). */

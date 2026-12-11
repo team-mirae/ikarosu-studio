@@ -63,6 +63,7 @@
 #define PERIPH_GPIOA        0x48000000u
 #define PERIPH_GPIOB        0x48000400u
 #define PERIPH_GPIOC        0x48000800u
+#define PERIPH_RNG          0x50060800u
 
 /* Device electronic signature (RM0394, device electronic signature) */
 #define UID_BASE            0x1FFF7590u        /* 96 bits */
@@ -93,6 +94,7 @@
 #define RCC_AHB2_GPIOA      (1u << 0)
 #define RCC_AHB2_GPIOB      (1u << 1)
 #define RCC_AHB2_GPIOC      (1u << 2)
+#define RCC_AHB2_RNG        (1u << 18)
 #define RCC_APB1_CRS        (1u << 24)
 #define RCC_APB1_USBFS      (1u << 26)
 #define RCC_APB1_PWR        (1u << 28)
@@ -144,6 +146,15 @@
 #define CRS_CR_AUTOTRIMEN   (1u << 6)
 #define CRS_CFGR_SYNCSRC_MASK (3u << 28)
 #define CRS_CFGR_SYNCSRC_USB  (2u << 28)       /* USB start-of-frame; also the reset value */
+
+/* ---- RNG (RM0394, RNG registers); clocked from CLK48 (HSI48 here) ---- */
+#define RNG_CR              REG32(PERIPH_RNG + 0x00u)
+#define RNG_SR              REG32(PERIPH_RNG + 0x04u)
+#define RNG_DR              REG32(PERIPH_RNG + 0x08u)
+#define RNG_CR_RNGEN        (1u << 2)
+#define RNG_SR_DRDY         (1u << 0)
+#define RNG_SR_CECS         (1u << 1)
+#define RNG_SR_SECS         (1u << 2)
 
 /* ---- GPIO (RM0394, GPIO registers) ---- */
 #define GPIO_MODER(p)       REG32((p) + 0x00u)

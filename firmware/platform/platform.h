@@ -24,6 +24,9 @@ void platform_time_check(void);        /* from the main-loop poll: enters the up
 void platform_tick_hook(void);         /* called from the 1 kHz SysTick interrupt; weak, empty by default */
 
 void platform_uid(uint8_t out[12]);
+
+/* Hardware random bytes (RNG). 0 = ok; -1 if the RNG reports a clock or seed error or never becomes ready. */
+int platform_random(uint8_t *out, unsigned n);
 void platform_uid_hex(char out[25]);   /* 24 lowercase hex digits and a NUL */
 
 /* Pin set-up in the order pins.md requires (level, type, speed, pull, AF, mode last), interrupts masked. */

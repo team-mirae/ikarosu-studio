@@ -296,6 +296,53 @@ enters the updater after 20 s. It is a bench build until the VBUS rule is in.
 has; to reach the updater it uses Vial's `0B 02` when the Vial interface exists, else `AT+BOOT` on the SW2 console,
 else it asks the user for Esc-at-plug-in or SW6 and waits 60 s.
 
+## Keyboard firmware, second round: profiles, ANSI mode, controls, ordered NKRO, bada-tide
+
+Added 2026-12-11 at the user's request. Read for it, beyond this repository's specs: from team-mirae/ikarosu (the
+user's own MIT firmware for the HHKB Hybrid; not the hhkb-studio-re reference) `CLAUDE.md`, `docs/README.md`,
+`docs/ansi-mode.md`, `docs/tide.md`, `tide/ikarosu.json`, and the function names of `tools/tide.py` (a grep, to see
+it is a self-contained harness). No ikarosu firmware source was opened; the crypto, protocol core and translation
+here are written from those documents, FIPS 180-4, RFC 2104 and RFC 8439. The user's decisions (profiles, profile 2's
+contents, ANSI entry/exit keys, natural options, RAM-only storage) are recorded in keymap.md, controls.md, tide.md and
+REENGINEER.md.
+
+**D-PROFILES: four keymaps in RAM, switched by custom codes.** `ik_profiles_default` builds the four profiles from
+keymap.md's tables (profile 2 = profile 1 with its PC bottom row on layers 0 and 1) into RAM (3,840 bytes), where
+Vial will later edit them. A press resolves in the profile active at that moment and its release undoes exactly that
+action, so switching profiles with keys held never leaves a key stuck. The selection starts at profile 1 at every
+power-up (RAM only, by decision).
+
+**D-ANSI: translation at press, from the resolved keycode.** ANSI mode translates the keycode the press resolves to
+(so it follows remaps) using ikarosu's table; whether Shift is held (either Shift, physically) is decided at press and
+remembered with the action. "Shift lifted" is a counter that clears both Shift bits from the report while such a key
+is down. Entering/leaving follows the user's rule (Fn2 + right Shift, or any profile key), not ikarosu's exit keys.
+
+**D-REPORT-ORDER: an ordered report queue, modifiers first.** ikarosu found that macOS reads an NKRO report in usage
+order, so a Shift sent in the same report as its key arrives after it (`^ @ :` typed `6 2 ;`). Key processing now
+queues complete keyboard reports: a press that adds or lifts modifiers queues "modifiers changed" before "key down",
+and its release queues "key up" before "modifiers restored". Plain keys queue one report. The USB side sends one
+report per pass in order; if more than 8 wait, the oldest is dropped, so only intermediate steps of a backlog can be
+lost, never the final state. This is the "true NKRO" asked for: the bitmap report already carried every key; the
+queue makes modifier-dependent keys arrive correctly with it.
+
+**D-CONTROLS: the controls state now exists.** Pads, stick level and acceleration (controls.md 10–39) and the new
+natural-scrolling/pointing flags change on their keys and show in `AT+CONTROLS`; nothing consumes them until the pad
+and stick drivers exist.
+
+**D-TIDE: our own implementation of tide v2.1, checked against an independent harness.** `firmware/tide/crypto.c`
+(SHA-256, HMAC-SHA-256, ChaCha20, constant-time compare) passes the FIPS/RFC test vectors; `firmware/tide/tide.c` is
+the portable protocol core. `tests/tide_harness.py`, written from ikarosu's `docs/tide.md` with Python's `hashlib`
+and `hmac` and its own ChaCha20 (itself checked against RFC 8439), drives the core through `tests/tide_cli` and checks
+pairing, the chord, hello/auth, encrypted state and events, take, lease, replay, refusal, backstop and unpairing. The
+transport is a third HID interface (usage page `0xFF00`, 64-byte reports) on `1209:494C`; replies are processed in
+the USB task, one at a time, and an event goes out only while no reply waits. Pairing slots are RAM only (by
+decision). Randomness comes from the L433's RNG, read with a bounded wait; a clock or seed error makes `hello` answer
+1 rather than use weak bytes. The presence chord is A S D F for 2 s with nothing else held; DIP SW1 ON grants at once.
+
+**D-BUDGET: a budget line on every build.** Flash is measured against what the updater may install (158,718 bytes);
+RAM (data + bss) against 64 KiB less the 16 reserved bytes and an 8 KiB stack reserve. Over budget fails the build.
+At this round: flash 26,590 B (16 %), RAM 7,996 B (13 %).
+
 ## Verification status
 
 | Check | Result |
@@ -311,7 +358,9 @@ else it asks the user for Esc-at-plug-in or SW6 and waits 60 s.
 | Diagnostic image on the keyboard | installed 2026-12-11; console vectors match (docs/hardware-log.md) |
 | Keyboard firmware, host: debounce, keymap (all 480 entries against keymap.md), layers, HID reports, console | pass (`test_keyboard`, `test_console_kbd`) |
 | Keyboard firmware in QEMU: start-up and exit | pass |
-| Keyboard firmware on the keyboard | not yet |
+| Keyboard firmware on the keyboard | typing build installed and checked by the user (docs/hardware-log.md) |
+| Profiles, ANSI mode, report order, controls (host) | pass (`test_keyboard`, 618 checks; `test_console_kbd`) |
+| Crypto (FIPS 180-4, RFC 4231, RFC 8439 vectors) and tide against an independent Python harness | pass (`test_crypto`, `tide_harness`, 99 checks) |
 
 ## Open items
 

@@ -14,8 +14,8 @@
 #define CFG_TUD_CDC 1
 #define CFG_TUD_MSC 0
 #if IK_KEYBOARD
-#define CFG_TUD_HID 2 /* keyboard; mouse buttons + consumer + system */
-#define CFG_TUD_HID_EP_BUFSIZE 32
+#define CFG_TUD_HID 3 /* keyboard; mouse buttons + consumer + system; bada-tide vendor interface */
+#define CFG_TUD_HID_EP_BUFSIZE 64
 #else
 #define CFG_TUD_HID 0
 #endif

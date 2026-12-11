@@ -212,6 +212,61 @@
    "name": "Pair",
    "title": "Pair the current Bluetooth profile (the last one selected)",
    "shortName": "Pair"
+  },
+  {
+   "name": "Profile 1",
+   "title": "Select keymap profile 1",
+   "shortName": "Prof 1"
+  },
+  {
+   "name": "Profile 2",
+   "title": "Select keymap profile 2",
+   "shortName": "Prof 2"
+  },
+  {
+   "name": "Profile 3",
+   "title": "Select keymap profile 3",
+   "shortName": "Prof 3"
+  },
+  {
+   "name": "Profile 4",
+   "title": "Select keymap profile 4",
+   "shortName": "Prof 4"
+  },
+  {
+   "name": "ANSI mode",
+   "title": "ANSI compatibility mode on/off",
+   "shortName": "ANSI"
+  },
+  {
+   "name": "Natural scroll on",
+   "title": "Turn on natural scrolling (this profile)",
+   "shortName": "NScr\non"
+  },
+  {
+   "name": "Natural scroll off",
+   "title": "Turn off natural scrolling (this profile)",
+   "shortName": "NScr\noff"
+  },
+  {
+   "name": "Natural scroll toggle",
+   "title": "Toggle natural scrolling (this profile)",
+   "shortName": "NScr\ntoggle"
+  },
+  {
+   "name": "Natural pointing on",
+   "title": "Turn on natural pointing (this profile)",
+   "shortName": "NPtr\non"
+  },
+  {
+   "name": "Natural pointing off",
+   "title": "Turn off natural pointing (this profile)",
+   "shortName": "NPtr\noff"
+  },
+  {
+   "name": "Natural pointing toggle",
+   "title": "Toggle natural pointing (this profile)",
+   "shortName": "NPtr\ntoggle"
   }
  ],
  "layouts": {

@@ -16,7 +16,7 @@ the stock keymap maps onto ours, and where the keymap lives. Vial reads and edit
 - Layer behaviour (momentary layer keys, transparency, which layer a held key's release uses) follows QMK semantics
   and is detailed in the key-processing spec (later). The default keymap uses: `0x0001` transparent, `0x0000` no
   key, basic HID usages, `0x52 2n` momentary layer `n`, `0x0329` (Ctrl+Shift+Esc), `0x0450`/`0x044F` (Alt+←/→),
-  consumer and system codes `0x00A5`–`0x00B0` and mouse codes `0x00D1`–`0x00DC`. Our custom codes `0x7E00`–`0x7E28` ([controls.md](controls.md)): only the Control layer
+  consumer and system codes `0x00A5`–`0x00B0` and mouse codes `0x00D1`–`0x00DC`. Our custom codes `0x7E00`–`0x7E33` ([controls.md](controls.md)): only the Control and Fn2 layers
   uses them by default.
 
 ## Stock numbering → ours
@@ -32,7 +32,7 @@ import a stock keymap:
 | `0x0100`–`0x1FFF` (key with modifiers) | same value |
 | `0x510n` (momentary layer `n`) | `0x522n` |
 | `0x5F00`–`0x5FBF` (PFU's own codes: Bluetooth, profiles, pads; meanings unknown) | no equivalent (`0x0000`) |
-| `0x5FC0`–`0x5FE8` (our custom codes, stored by our firmware) | `0x7E00`–`0x7E28` |
+| `0x5FC0`–`0x5FF3` (our custom codes, stored by our firmware) | `0x7E00`–`0x7E33` |
 | anything else | `0x0000` |
 
 ## Default keymap
@@ -49,9 +49,19 @@ Command (`0x00E3`), 英数, Space, かな, カタカナ (PC katakana, `0x0088`),
 This differs from both stock blocks: stock's block 1 has ◇ = GUI and Alt = Alt (Windows), and HHKB's own Mac mode
 is not the model. Layer 1 has the same modifiers in the same places.
 
-**One default, no modes or presets** `(decided 2026-12-11, user)`: the firmware has exactly one built-in keymap,
-the one below. There is no Windows/Mac mode, no mode switch and no set of preset keymaps to choose from. Anyone who
-wants a different layout remaps keys (Vial, or the ikarosu-studio CLI or app, later).
+**Profiles** `(decided 2026-12-11, user)`: four profiles, each a complete keymap (four layers). Fn2 (the middle
+thumb, layer 2) + 1, 2, 3, 4 selects profile 1–4 (custom codes `Profile 1`–`Profile 4`). There is no Windows/Mac
+"mode": a profile is just a keymap, and anyone who wants a different layout remaps it (Vial, or the ikarosu-studio
+CLI or app, later). Built-in contents:
+
+- **Profile 1** (selected at start-up): the tables below.
+- **Profile 2:** profile 1 with a PC bottom row on layers 0 and 1: ◇ = Win (`0x00E3`), Alt = Alt (`0x00E2`), 英数 →
+  無変換 (`0x008B`), かな → 変換 (`0x008A`); カタカナ (`0x0088`) and right Alt (`0x00E6`) as in profile 1. Natural
+  scrolling and natural pointing start ON in profile 2 (reversed from profile 1; [controls.md](controls.md)).
+- **Profiles 3 and 4:** copies of profile 1.
+
+Which profile is selected is kept in RAM only for now (start-up selects profile 1) until EEPROM writes are allowed
+([eeprom.md](eeprom.md)).
 
 Layer 0 (base). Fn = `MO(1)` at (4,0) and right Fn = `MO(1)` at (4,10); thumbs: left = mouse button 1 (`0x00D1`),
 middle = `MO(2)` (Scroll), right = mouse button 2 (`0x00D2`), the same on every layer; pad positions as stock (↑↓ (5,11)/(5,12), ←→ (6,11)/(6,12), wheel ←→ (7,3)/(7,4), wheel ↑↓
@@ -82,13 +92,15 @@ r6  0000 0000 0000 0000 0000 0000 0000 0000 0000 0000 0000 0050 004f 0000 0000
 r7  0000 0000 0000 00db 00dc 0000 0000 0000 0000 0000 0000 00d9 00da 0000 0000
 ```
 
-Layer 2 (Scroll, middle thumb held): all transparent, so every key types as on the layer below:
+Layer 2 (Fn2: Scroll, middle thumb held): 1–4 = Profile 1–4 (`0x7E29`–`0x7E2C`), right Shift = ANSI mode
+(`0x7E2D`, [controls.md](controls.md#ansi-compatibility-mode)); every other key transparent, so it types as on the
+layer below:
 
 ```
-r0  0001 0001 0001 0001 0001 0001 0001 0001 0001 0001 0001 0001 0001 0001 0001
+r0  0001 7e29 7e2a 7e2b 7e2c 0001 0001 0001 0001 0001 0001 0001 0001 0001 0001
 r1  0001 0001 0001 0001 0001 0001 0001 0001 0001 0001 0001 0001 0001 0001 0001
 r2  0001 0001 0001 0001 0001 0001 0001 0001 0001 0001 0001 0001 0001 0001 0001
-r3  0001 0001 0001 0001 0001 0001 0001 0001 0001 0001 0001 0001 0001 0001 0001
+r3  0001 0001 0001 0001 0001 0001 0001 0001 0001 0001 0001 0001 0001 7e2d 0001
 r4  0001 0001 0001 0001 0001 0001 0001 0001 0001 0001 0001 0001 0001 0001 0001
 r5  0001 0001 0001 0001 0001 0001 0001 0001 0001 0001 0001 0001 0001 0001 0001
 r6  0001 0001 0001 0001 0001 0001 0001 0001 0001 0001 0001 0001 0001 0001 0001

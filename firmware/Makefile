@@ -35,7 +35,7 @@ SRC := main.c \
        console/console.c console/fmt.c \
        i2c/i2c.c i2c/i2c_hal_stm32.c \
        $(if $(filter 1,$(KBD)),keyboard/kbd_usb.c keyboard/matrix_stm32.c keyboard/keys.c keyboard/keymap.c \
-         keyboard/debounce.c $(TUSB)/class/hid/hid_device.c,usb/usb_descriptors.c) \
+         keyboard/debounce.c tide/tide.c tide/crypto.c $(TUSB)/class/hid/hid_device.c,usb/usb_descriptors.c) \
        ../common/crc32.c \
        $(TUSB)/tusb.c $(TUSB)/common/tusb_fifo.c \
        $(TUSB)/device/usbd.c \
@@ -67,8 +67,19 @@ $(B)/$(NAME).elf: $(OBJ) link.ld
 $(IKPACK):
 	$(MAKE) -C ../host build/ikpack
 
+# Budgets: flash = what PFU's updater may install (image.md: 158,718 bytes with the trailer); RAM = 64 KiB less the
+# 16 reserved bytes, of which at least STACK_RESERVE must stay free for the stack (the linker asserts 4 KiB).
+FLASH_BUDGET  := 158718
+RAM_BUDGET    := 65520
+STACK_RESERVE := 8192
+
 $(B)/$(NAME).img: $(B)/$(NAME).elf $(IKPACK)
 	$(IKPACK) pack $< -o $@
+	@flash=$$(stat -f %z $@ 2>/dev/null || stat -c %s $@); \
+	 ram=$$($(SIZE) -A $< | awk '$$1==".data"||$$1==".bss"{s+=$$2} END{print s}'); \
+	 echo "Budget: flash $$flash / $(FLASH_BUDGET) B ($$((flash*100/$(FLASH_BUDGET)))%), RAM $$ram / $$(( $(RAM_BUDGET) - $(STACK_RESERVE) )) B ($$((ram*100/($(RAM_BUDGET)-$(STACK_RESERVE))))%) + $(STACK_RESERVE) B stack reserve"; \
+	 test $$flash -le $(FLASH_BUDGET) && test $$ram -le $$(( $(RAM_BUDGET) - $(STACK_RESERVE) )) || \
+	 { echo "over budget"; rm -f $@; exit 1; }
 
 clean:
 	rm -rf $(B)

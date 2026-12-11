@@ -1,0 +1,99 @@
+{
+  "format": "bada-tide-translator/1",
+  "id": "ikarosu-studio",
+  "name": "ikarosu-studio keyboard firmware on the HHKB Studio, JIS, tide v2.1 (team-mirae/ikarosu-studio)",
+  "match": {
+    "vendor_id": 4617,
+    "product_id": 18764,
+    "usage_page": 65280,
+    "usage": 1,
+    "report_size": 64
+  },
+  "version": {
+    "major": 2,
+    "minor": 1
+  },
+  "security": {
+    "scheme": "paired-hmac-sha256-chacha20",
+    "pairing": "A S D F held 2 s, nothing else, or DIP SW1 ON",
+    "slots": 4,
+    "spec": "https://github.com/team-mirae/ikarosu-studio/blob/main/docs/spec/tide.md"
+  },
+  "pair": {
+    "send": "AA AA F1 20 20 {key:32}",
+    "reply": "55 55 F1 {status} 20 {len} {slot}"
+  },
+  "unpair_all": {
+    "send": "AA AA F1 21 00",
+    "reply": "55 55 F1 {status} 21 {len}"
+  },
+  "unpair": {
+    "send": "AA AA F1 22 11 {slot} {tag:16}",
+    "reply": "55 55 F1 {status} 22 {len}"
+  },
+  "hello": {
+    "send": "AA AA F1 01 12 {major} {minor} {nh:16}",
+    "reply": "55 55 F1 {status} 01 {len} {major} {minor} {features} {lease_ms:le16} {nk:16} {nh_echo:4}"
+  },
+  "auth": {
+    "send": "AA AA F1 02 11 {slot} {tag:16}",
+    "reply": "55 55 F1 {status} 02 {len} {remaining_ms:le16}"
+  },
+  "state": {
+    "send": "AA AA F1 03 14 {ctr:le32} {mode} {profile} {caps} {take} {tag:12}",
+    "reply": "55 55 F1 {status} 03 {len} {enc:6}"
+  },
+  "key": {
+    "recv": "55 55 F1 00 10 0C {seq:le32} {enc:8}"
+  },
+  "values": {
+    "status": {
+      "ok": 0,
+      "unsupported": 1,
+      "no-session": 2,
+      "bad-value": 3,
+      "blocked": 4,
+      "presence-needed": 5,
+      "auth-failed": 6
+    },
+    "mode": {
+      "muhenkan": 0,
+      "henkan": 1
+    },
+    "profile_none": 255,
+    "features": {
+      "keys": 1,
+      "take": 16,
+      "paired": 32,
+      "unpair": 64
+    },
+    "usage": {
+      "Backquote": 53,
+      "NonConvert": 139,
+      "Convert": 138,
+      "KanaMode": 136,
+      "Lang2": 145,
+      "Lang1": 144,
+      "CapsLock": 57
+    },
+    "take": {
+      "Backquote": 1,
+      "NonConvert": 2,
+      "Convert": 4,
+      "KanaMode": 8,
+      "Lang2": 16,
+      "Lang1": 32,
+      "CapsLock": 64
+    },
+    "edge": {
+      "up": 0,
+      "down": 1
+    },
+    "mods": "hid",
+    "flags": {
+      "dropped": 1
+    }
+  },
+  "retry_ms": 10000,
+  "conflicts": []
+}

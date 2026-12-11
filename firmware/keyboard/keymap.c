@@ -25,8 +25,10 @@ const ik_keymap ik_default_keymap = {
         {0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0050, 0x004f, 0x0000, 0x0000},
         {0x0000, 0x0000, 0x0000, 0x00db, 0x00dc, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x00d9, 0x00da, 0x0000, 0x0000},
     },
-    { /* layer 2: Scroll, all transparent */
-        TRANSPARENT_ROW, TRANSPARENT_ROW, TRANSPARENT_ROW, TRANSPARENT_ROW,
+    { /* layer 2: Fn2 (middle thumb, Scroll): 1-4 = Profile 1-4, right Shift = ANSI mode; the rest transparent */
+        {TR, 0x7e29, 0x7e2a, 0x7e2b, 0x7e2c, TR, TR, TR, TR, TR, TR, TR, TR, TR, TR},
+        TRANSPARENT_ROW, TRANSPARENT_ROW,
+        {TR, TR, TR, TR, TR, TR, TR, TR, TR, TR, TR, TR, TR, 0x7e2d, TR},
         TRANSPARENT_ROW, TRANSPARENT_ROW, TRANSPARENT_ROW, TRANSPARENT_ROW,
     },
     { /* layer 3: Control */
@@ -48,7 +50,7 @@ uint16_t ik_keycode_from_stock(uint16_t s)
         return s;
     if ((s & 0xFFF0) == 0x5100)
         return (uint16_t)(0x5220 | (s & 0x000F));
-    if (s >= 0x5FC0 && s <= 0x5FE8)
+    if (s >= 0x5FC0 && s <= 0x5FF3) /* our custom codes 0-51 as stored by our firmware */
         return (uint16_t)(0x7E00 + (s - 0x5FC0));
     return 0x0000;
 }

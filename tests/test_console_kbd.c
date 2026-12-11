@@ -26,6 +26,8 @@ int main(void)
     expect1("AT+SCAN=PB9,PB8\r", "ERROR: unknown command", NULL);
     expect1("AT+EEREAD=PB9,PB8,54,0,1\r", "ERROR: unknown command", NULL);
     expect1("AT+I2CLEASE=1000\r", "ERROR: unknown command", NULL);
+    expect1("AT+CONTROLS\r",
+            "+CONTROLS: pads=1011 stick=5 accel=1 profile=2 ansi=0 natural_scroll=1 natural_pointing=1", "OK");
     expect1("AT\r", "OK", NULL);
     sim_clear_output();
     TEST_DONE("test_console_kbd");

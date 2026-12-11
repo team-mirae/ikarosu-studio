@@ -439,6 +439,33 @@ static void cmd_matrix(const cmd_t *c, unsigned argc, char **argv)
     put(&l, OUT_TIMEOUT_MS);
     ok();
 }
+
+/* AT+CONTROLS (controls.md "Console"): read-only here; the setting commands come with their drivers. */
+static void cmd_controls(const cmd_t *c, unsigned argc, char **argv)
+{
+    (void)c, (void)argc, (void)argv;
+    port_controls_t s;
+    port_controls(&s);
+    ik_line l;
+    lb_reset(&l);
+    lb_str(&l, "+CONTROLS: pads=");
+    for (unsigned p = 0; p < 4; p++)
+        lb_char(&l, (s.pads >> p) & 1u ? '1' : '0');
+    lb_str(&l, " stick=");
+    lb_dec(&l, s.stick);
+    lb_str(&l, " accel=");
+    lb_dec(&l, s.accel);
+    lb_str(&l, " profile=");
+    lb_dec(&l, s.profile);
+    lb_str(&l, " ansi=");
+    lb_dec(&l, s.ansi);
+    lb_str(&l, " natural_scroll=");
+    lb_dec(&l, s.natural_scroll);
+    lb_str(&l, " natural_pointing=");
+    lb_dec(&l, s.natural_pointing);
+    put(&l, OUT_TIMEOUT_MS);
+    ok();
+}
 #endif
 
 /* ------------------------------------------------------------------------------------------ leaving/tests */
@@ -484,6 +511,7 @@ static const cmd_t commands[] = {
     {"DUMP", "AT+DUMP=<addr>,<len>", "hex dump of flash, system memory or RAM, with CRC-32", cmd_dump, 2, 2},
 #if IK_CONSOLE_MATRIX
     {"MATRIX", "AT+MATRIX", "debounced matrix, one hex word per row (bit = column)", cmd_matrix, 0, 0},
+    {"CONTROLS", "AT+CONTROLS", "pads, stick, accel, profile, ANSI mode, natural scroll/pointing", cmd_controls, 0, 0},
 #endif
 #if IK_CONSOLE_BUS
     {"I2CLEASE", "AT+I2CLEASE=<ms>", "lease the pad bus for ms (decimal); 0 releases", cmd_lease, 1, 1},

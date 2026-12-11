@@ -75,9 +75,13 @@ marked unverified still need hardware runs.
   serial console), SW6 at start-up enters PFU's updater. SW3–SW5 unused.
 - 2026-12-11, USB identity: `1209:494B` for the diagnostic image, `1209:494C` for the keyboard firmware (pid.codes
   VID `0x1209`; to be requested there). Never PFU's `04fe:*`.
-- 2026-12-11, keymap: one built-in default, the Mac-mode bottom row of keymap.md (Fn, 半角/全角, Option, Command,
-  英数, Space, かな, カタカナ, Option, Fn, arrows). No modes and no preset keymaps; other layouts are made by
-  remapping (Vial, or the ikarosu-studio CLI or app, later).
+- 2026-12-11, keymap: four profiles selected with Fn2 (middle thumb) + 1–4; profile 1 has the Mac-mode bottom row
+  of keymap.md (Fn, 半角/全角, Option, Command, 英数, Space, かな, カタカナ, Option, Fn, arrows), profile 2 a PC
+  bottom row with natural scrolling and pointing on, profiles 3 and 4 copy profile 1. No Windows/Mac "mode";
+  other layouts are made by remapping (Vial, or the ikarosu-studio CLI or app, later).
+- 2026-12-11: ANSI compatibility mode (ikarosu's, entered and left with Fn2 + right Shift or a profile key),
+  natural scrolling/pointing options, and bada-tide v2.1 in the keyboard firmware; pairing keys and the selected
+  profile in RAM only until EEPROM writes are allowed.
 
 ## Open decisions for the user
 

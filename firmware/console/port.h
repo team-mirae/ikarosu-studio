@@ -34,6 +34,14 @@ void port_info(port_info_t *out);
 /* Debounced matrix rows 0-6 (keyboard firmware only). */
 void port_matrix(uint16_t rows[7]);
 
+/* Controls state (keyboard firmware only; controls.md "Console"). */
+typedef struct {
+    uint8_t pads; /* bit 0 SL, 1 FL, 2 FR, 3 SR */
+    uint8_t stick, profile;
+    uint8_t accel, ansi, natural_scroll, natural_pointing;
+} port_controls_t;
+void port_controls(port_controls_t *c);
+
 /* Never return. Called after OK has been written and about 100 ms have passed. */
 void port_enter_updater(void);
 void port_restart(void);

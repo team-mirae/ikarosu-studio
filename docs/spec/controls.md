@@ -28,6 +28,10 @@ part of the stored keymap, so it MUST NOT change once released; new controls go 
 | 27–36 | `7E1B`–`7E24` | Stick 1–10 | sensitivity level 1–10 |
 | 37–39 | `7E25`–`7E27` | Accel on / off / toggle | pointer acceleration |
 | 40 | `7E28` | Pair | pair the current Bluetooth profile: the one selected last, profile 1 if none yet |
+| 41–44 | `7E29`–`7E2C` | Profile 1–4 | select keymap profile 1–4 ([keymap.md](keymap.md)); also leaves ANSI mode |
+| 45 | `7E2D` | ANSI mode | ANSI compatibility mode on/off (below) |
+| 46–48 | `7E2E`–`7E30` | Natural scroll on / off / toggle | natural scrolling, current profile |
+| 49–51 | `7E31`–`7E33` | Natural pointing on / off / toggle | natural pointing, current profile |
 
 Every control acts on key **press** and does nothing on release or auto-repeat. An unknown custom code does nothing.
 
@@ -103,6 +107,47 @@ the pointer `(decided)`:
   are never sent together.
 - Keys still type while it is active (the layer is transparent).
 
+## Natural scrolling and natural pointing (46–51) `(decided 2026-12-11, user)`
+
+Two options per profile. **Natural scrolling** reverses the stick's scroll direction (both axes) from the Scroll
+layer's rule above; **natural pointing** reverses the pointer's direction (both axes). Defaults: OFF in profiles 1,
+3 and 4, ON in profile 2. The keys act on the current profile. No default key positions; they are for remapping.
+Until the stick driver exists they change only the setting.
+
+## ANSI compatibility mode (45) `(decided 2026-12-11, user)`
+
+For a host set to the US (ANSI) layout: every key types what its JIS keycap says. Adopted from team-mirae/ikarosu
+`docs/ansi-mode.md` (its table and its Shift rules), with these differences:
+
+- **Enter and leave:** the `ANSI mode` key, Fn2 + right Shift by default, turns it on and off. Any `Profile N` key
+  also leaves it. No other key leaves it.
+- **Shift:** either Shift held selects the shifted column.
+- **Bada-tide refuses** while it is on ([tide.md](tide.md)). No LED yet.
+
+Translation by the keycode the press resolves to (so it follows remaps); Shift-dependent keys are decided at press:
+
+| JIS key (usage) | Alone sends (US) | With Shift sends (US) |
+|---|---|---|
+| 2 (`1F`) | 2 | Shift+' (") |
+| 6 (`23`) | 6 | Shift+7 (&) |
+| 7 (`24`) | 7 | ' with Shift lifted |
+| 8 (`25`) | 8 | Shift+9 (() |
+| 9 (`26`) | 9 | Shift+0 ()) |
+| 0 (`27`) | 0 | nothing |
+| - (`2D`) | - | = with Shift lifted |
+| ^ (`2E`) | Shift+6 (^) | Shift+` (~) |
+| ¥ (`89`) | \ (`31`) | Shift+\ (\|) |
+| @ (`2F`) | Shift+2 (@) | ` with Shift lifted |
+| [ (`30`) | [ (`2F`) | Shift+[ ({) |
+| ; (`33`) | ; | Shift+= (+) |
+| : (`34`) | Shift+; (:) | Shift+8 (*) |
+| ] (`32`) | ] (`30`) | Shift+] (}) |
+| ろ (`87`) | \ (`31`) | Shift+- (_) |
+
+A Shift the firmware adds or lifts reaches the host in a report of its own, before the key on press and after it on
+release (macOS reads an NKRO report in usage order). This also holds for any keycode with modifiers
+(`0x0100`–`0x1FFF`).
+
 ## Persistence
 
 The pad flags, the sensitivity level and the acceleration flag survive power cycles, in the settings record at EEPROM `0x3C00`
@@ -112,12 +157,14 @@ through levels costs one write.
 ## Console (testing)
 
 `AT+PAD=<pad>,<ON|OFF|TOGGLE>` (`pad` = `ALL`, `SL`, `FL`, `FR`, `SR`), `AT+STICK=<1..10|UP|DOWN>`,
-`AT+ACCEL=<ON|OFF|TOGGLE>`, and `AT+CONTROLS` → `+CONTROLS: pads=<SL><FL><FR><SR as 0/1> stick=<L> accel=<0|1>`.
+`AT+ACCEL=<ON|OFF|TOGGLE>`, and `AT+CONTROLS` → `+CONTROLS: pads=<SL><FL><FR><SR as 0/1> stick=<L> accel=<0|1>
+profile=<1-4> ansi=<0|1> natural_scroll=<0|1> natural_pointing=<0|1>` (the last two for the current profile).
 Each acts exactly like the key.
 
 ## Test vectors
 
-1. Defaults: `+CONTROLS: pads=1111 stick=5 accel=1`.
+1. Defaults: `+CONTROLS: pads=1111 stick=5 accel=1 profile=1 ansi=0 natural_scroll=0 natural_pointing=0`.
+   After `Profile 2`: `profile=2 ... natural_scroll=1 natural_pointing=1`.
 2. `Stick slower` × 6 from level 5 → level 1 (stops); `Stick faster` × 12 → level 10.
 3. From `1111`: `FL pad toggle` → `1011`; `Pads toggle` → `0100`; `Pads on` → `1111`.
 4. Acceleration on, level 5, `M` = 8,000 (`F` = 2,000): `v(0.06)` = 0; `v(0.1)` ≈ 1.9; `v(0.3)` ≈ 134.8
@@ -125,3 +172,6 @@ Each acts exactly like the key.
    level 1 quarters it.
 5. Acceleration off, same `M`: `V_lin` ≈ 2,226.4, so `v(0.5)` ≈ 1,113.2 in both modes at every level.
 6. Remainder: at `v` = 300 counts/s and 1 kHz ticks, 1 s of motion emits exactly 300 counts.
+7. ANSI mode on, no Shift: ^ → Shift+6; ¥ → `31`. With Shift held: 2 → Shift+'; 7 → ' with no Shift in the
+   report; 0 → nothing. Shift+6 for ^ arrives as two reports: Shift alone, then Shift and 6.
+8. Fn2 + right Shift turns ANSI mode on; again turns it off; Fn2 + 3 turns it off and selects profile 3.
