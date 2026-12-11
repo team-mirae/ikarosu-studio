@@ -73,23 +73,21 @@ static uint64_t hid_id(IOHIDDeviceRef d)
     return id;
 }
 
-static IOHIDManagerRef manager(void)
-{
-    static IOHIDManagerRef m;
-    if (!m) {
-        m = IOHIDManagerCreate(kCFAllocatorDefault, kIOHIDOptionsTypeNone);
-        IOHIDManagerSetDeviceMatching(m, NULL);
-    }
-    return m;
-}
-
 typedef int (*hid_visit)(IOHIDDeviceRef d, void *ctx);
 
+/* A fresh HID manager per pass: an unscheduled manager keeps the device set it saw when created, so devices that
+ * appear later (the updater after 0B 02, the new image after Exit) would never be seen. */
 static int each_hid(hid_visit fn, void *ctx)
 {
-    CFSetRef set = IOHIDManagerCopyDevices(manager());
-    if (!set)
+    IOHIDManagerRef m = IOHIDManagerCreate(kCFAllocatorDefault, kIOHIDOptionsTypeNone);
+    if (!m)
         return 0;
+    IOHIDManagerSetDeviceMatching(m, NULL);
+    CFSetRef set = IOHIDManagerCopyDevices(m);
+    if (!set) {
+        CFRelease(m);
+        return 0;
+    }
     CFIndex n = CFSetGetCount(set);
     const void **devs = calloc((size_t)n ? (size_t)n : 1, sizeof *devs);
     CFSetGetValues(set, devs);
@@ -98,6 +96,7 @@ static int each_hid(hid_visit fn, void *ctx)
         r = fn((IOHIDDeviceRef)devs[i], ctx);
     free(devs);
     CFRelease(set);
+    CFRelease(m);
     return r;
 }
 
