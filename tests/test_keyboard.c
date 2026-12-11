@@ -478,6 +478,32 @@ static void ansi(void)
     ik_keys_event(&k, P, 0, 3, false);
     ik_keys_event(&k, P, 5, 5, false);
     CHECK(!k.ansi && k.profile == 2);
+    /* plain right Shift and the language keys leave the mode and act normally; left Shift and Esc do not */
+    k.ansi = true;
+    ik_keys_event(&k, P, 3, 0, true);
+    ik_keys_event(&k, P, 3, 0, false);
+    ik_keys_event(&k, P, 0, 0, true);
+    ik_keys_event(&k, P, 0, 0, false);
+    CHECK(k.ansi);
+    ik_keys_event(&k, P, 3, 13, true);
+    ik_keys_nkro_report(&k, r);
+    CHECK(!k.ansi && r[0] == 0x20);
+    ik_keys_event(&k, P, 3, 13, false);
+    k.ansi = true;
+    ik_keys_event(&k, P, 4, 4, true); /* 英数 */
+    ik_keys_nkro_report(&k, r);
+    CHECK(!k.ansi && bit(r, 0x91));
+    ik_keys_event(&k, P, 4, 4, false);
+    k.ansi = true;
+    ik_keys_event(&k, P, 4, 7, true); /* カタカナ */
+    CHECK(!k.ansi);
+    ik_keys_event(&k, P, 4, 7, false);
+    k.ansi = true;
+    k.profile = 1;
+    ik_keys_event(&k, P, 4, 6, true); /* 変換 in profile 2 */
+    CHECK(!k.ansi);
+    ik_keys_event(&k, P, 4, 6, false);
+    k.profile = 0;
     /* a key held when the mode ends releases its translation */
     k.ansi = true;
     ik_keys_event(&k, P, 1, 14, true); /* ¥ -> 0x31 */

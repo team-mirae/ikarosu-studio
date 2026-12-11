@@ -178,6 +178,23 @@ static const struct {
     {0x87, 0x31, LSFT(0x2D), 0},   /* ろ: \ _  */
 };
 
+/* Plain right Shift and the language keys leave ANSI mode (controls.md, user decision 2026-12-11). */
+static bool ansi_exit_key(uint16_t kc)
+{
+    switch (kc) {
+    case 0x00E5: /* right Shift */
+    case 0x0035: /* 半角/全角 */
+    case 0x0091: /* 英数 */
+    case 0x0090: /* かな */
+    case 0x008B: /* 無変換 */
+    case 0x008A: /* 変換 */
+    case 0x0088: /* カタカナ */
+        return true;
+    default:
+        return false;
+    }
+}
+
 static ik_action ansi_translate(const ik_keys *k, uint16_t kc)
 {
     ik_action a = {kc, 0};
@@ -327,6 +344,8 @@ void ik_keys_event(ik_keys *k, const ik_keymap profiles[KB_PROFILES], unsigned r
         if (k->held[row][col])
             return;
         uint16_t kc = ik_keys_resolve(k, &profiles[k->profile], row, col);
+        if (k->ansi && ansi_exit_key(kc))
+            k->ansi = false; /* leaves the mode, then does its own job */
         ik_action a = ansi_translate(k, kc);
         k->held[row][col] = 1;
         k->action[row][col] = a;

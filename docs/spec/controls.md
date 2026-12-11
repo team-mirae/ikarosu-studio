@@ -120,7 +120,9 @@ For a host set to the US (ANSI) layout: every key types what its JIS keycap says
 `docs/ansi-mode.md` (its table and its Shift rules), with these differences:
 
 - **Enter and leave:** the `ANSI mode` key, Fn2 + right Shift by default, turns it on and off. Any `Profile N` key
-  also leaves it. No other key leaves it.
+  also leaves it, and so do plain right Shift and the language keys (半角/全角, 英数, かな, 無変換, 変換, カタカナ),
+  recognised by the keycode they resolve to; such a key then does its normal job (right Shift shifts, 英数 sends
+  英数) `(decided 2026-12-11, user)`. Esc, Fn, Ctrl and left Shift do not leave it.
 - **Shift:** either Shift held selects the shifted column.
 - **Bada-tide refuses** while it is on ([tide.md](tide.md)). No LED yet.
 
@@ -175,3 +177,5 @@ Each acts exactly like the key.
 7. ANSI mode on, no Shift: ^ → Shift+6; ¥ → `31`. With Shift held: 2 → Shift+'; 7 → ' with no Shift in the
    report; 0 → nothing. Shift+6 for ^ arrives as two reports: Shift alone, then Shift and 6.
 8. Fn2 + right Shift turns ANSI mode on; again turns it off; Fn2 + 3 turns it off and selects profile 3.
+9. With ANSI mode on: right Shift alone turns it off and sends right Shift; 英数 turns it off and sends 英数; left
+   Shift and Esc leave it on.
