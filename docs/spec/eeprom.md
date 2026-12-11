@@ -39,6 +39,22 @@ no write cycle starts. Bus rules (open-drain, stretch, recovery, lease) are in [
 chunk up to 3 times; read the whole part twice and compare. Our unit gave identical dumps `(JIS)`. The dump contains
 the serial number: it lives outside the repository.
 
+## Writing (keyboard firmware only)
+
+Not in milestone 1. Used for the keymap in block 1 and our settings record at `0x3C00`
+([keymap.md](keymap.md#storage)); nothing else is ever written, never `0x7F80`–`0x7FFF` and never `0x5C`.
+
+- Before the first write on a unit: a fresh full dump and the user's OK (CAUTION.md).
+- Write in chunks of at most 16 bytes that do not cross a 16-byte boundary (safe for any page size of 16 or more;
+  the part's page size is `(open)`, 64 bytes for typical 256 Kbit parts).
+- Write protect on `PB7`: stock drives it low around writes, so low = writable `(likely)`. Drive it low only for
+  the write, high otherwise; the pin mode (push-pull or open-drain with the part's pull) is `(open)` until a JIS
+  survey.
+- After each chunk, poll `0x54` with address-only transfers until it acknowledges (write cycle), at most 10 ms;
+  then read the chunk back and compare. A mismatch or timeout stops all further writes until the next start and is
+  reported on the console.
+- Writes go through the same bus rules and lease as reads ([i2c.md](i2c.md)).
+
 ## Layout (stock JIS B2.09 data, one unit)
 
 Decoded from one dump `(JIS)`; meaning of fields is `(likely)` unless marked.

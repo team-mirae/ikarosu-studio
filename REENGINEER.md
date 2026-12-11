@@ -69,6 +69,10 @@ marked unverified still need hardware runs.
     Unplugging USB does not fall back to Bluetooth; plugging it in does not switch to USB.
   - **No power saving.** No sleep, idle timeout, auto power-off or low-power modes.
   - **The power button is the only off switch.**
+- 2026-12-11, keymap storage: stock's own settings block 1 in the EEPROM, in stock numbering, shared with stock;
+  our control settings in a small record at EEPROM `0x3C00` (docs/spec/keymap.md).
+- 2026-12-11, DIP switches as in ikarosu: SW1 bypasses the A S D F presence chord, SW2 enables diagnostics (the
+  serial console), SW6 at start-up enters PFU's updater. SW3–SW5 unused.
 - 2026-12-11, USB identity: `1209:494B` for the diagnostic image, `1209:494C` for the keyboard firmware (pid.codes
   VID `0x1209`; to be requested there). Never PFU's `04fe:*`.
 

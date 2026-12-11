@@ -31,7 +31,8 @@ import a stock keymap:
 | `0x00F9`–`0x00FC` (wheel up, down, left, right) | `0x00D9`–`0x00DC` |
 | `0x0100`–`0x1FFF` (key with modifiers) | same value |
 | `0x510n` (momentary layer `n`) | `0x522n` |
-| `0x5F00`–`0x5FFF` (PFU's own codes: Bluetooth, profiles, pads; meanings unknown) | no equivalent; our layer 2 puts our controls at those positions |
+| `0x5F00`–`0x5FBF` (PFU's own codes: Bluetooth, profiles, pads; meanings unknown) | no equivalent (`0x0000`); our layer 2 puts our controls at those positions |
+| `0x5FC0`–`0x5FE7` (our custom codes, stored by our firmware) | `0x7E00`–`0x7E27` |
 | anything else | `0x0000` |
 
 ## Default keymap
@@ -106,19 +107,26 @@ On request (console `AT+KEYMAPIMPORT=<block 1–4>`, later), read that block's k
 ([eeprom.md](eeprom.md)), translate it with the table above, and replace our keymap with it. Reading only: the
 EEPROM is not changed.
 
-## Storage `(open decision)`
+## Storage `(decided 2026-12-11)`
 
-Where our keymap and the control settings ([controls.md](controls.md)) are kept is not decided. Options:
+The keymap lives where stock keeps it: **settings block 1 of the EEPROM, in stock numbering**
+([eeprom.md](eeprom.md)), so stock and our firmware share one keymap.
 
-1. **Our own area in the EEPROM**, in `0x3C00`–`0x7F57`, which reads all zero on our unit. Survives a return to
-   stock; but whether stock uses that area is unknown, and every write needs the user's OK and a fresh dump until
-   writing is specified.
-2. **Stock's own blocks, in stock numbering**, so stock and our firmware share one keymap. Needs a two-way
-   translation (our controls have no stock code) and touches data stock relies on.
-3. **Internal flash**, a page above our image (below `0x08040000`). Leaves the EEPROM alone; lost when stock is
-   reinstalled over a larger image.
-
-Until decided, the keymap starts from the default at every start and Vial edits last until power-off.
+- **Load at start-up:** read block 1's keymap (`+0x36`, 4 × 240 bytes), translate stock → ours entry by entry.
+  If block 1's first two bytes are not `e9 fe` (the only validity mark we know, `(likely)`), use the default
+  keymap and do not write.
+- **Save:** translate ours → stock and write only the entries that changed, never the header (`+0x00`–`+0x35`) and
+  never blocks 2–4. Saves happen no sooner than 500 ms after the last Vial change.
+- **Ours → stock:** the inverse of the table above. Our custom codes `0x7E00 + i` are stored as `0x5FC0 + i`,
+  above PFU's highest known code (`0x5FA7`), on the assumption that stock ignores codes it does not define
+  `(unverified)`. A Vial code with no stock form is refused: the write is rejected and the entry keeps its value.
+- **Control settings** ([controls.md](controls.md)) have no stock field. They go in a 16-byte record at EEPROM
+  `0x3C00`, the start of the area after block 4 that reads zero on our unit: `49 4b 53 31` (`IKS1`), pad flags
+  (bit 0 Side Left … bit 3 Side Right), stick level, acceleration flag, 8 zero bytes, then an 8-bit sum of the
+  first 15 bytes. Missing or bad record → defaults, no write until a setting changes.
+- **Before the first write ever:** a fresh EEPROM dump and the user's OK (CAUTION.md). Then a round-trip test: save
+  a change with our firmware, install stock, check the keymap still works and that stock leaves `0x3C00` alone and
+  shows no "keymap reset", reinstall ours. Until that test passes, the firmware loads but does not save.
 
 ## Test vectors
 

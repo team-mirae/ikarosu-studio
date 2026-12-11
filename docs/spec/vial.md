@@ -35,18 +35,33 @@ Any change to the layout or the custom keycodes changes the file; the firmware m
     `n mod 15`;
   - get/set keycode and buffer cover all 120 positions per layer; writes to positions that are not in the
     definition are ignored and read back as stored;
-  - keycodes go over the wire in Vial numbering, which is also our stored numbering ([keymap.md](keymap.md)): no
-    translation;
+  - keycodes go over the wire in Vial numbering, the firmware's working numbering; the EEPROM copy is in stock
+    numbering and translated on load and save ([keymap.md](keymap.md#storage));
   - no lighting, no encoders, no QMK settings in the first version; combos, macros and tap dance later.
 - **Definition:** the firmware serves vial.json compressed with LZMA in the xz container, as Vial requires, through
   Vial's "get size" and "get definition page" commands (32-byte pages, the last padded).
 - **Keyboard ID:** `c5 ff 30 ed 58 20 a5 4b` (8 random bytes, generated 2026-12-11) `(decided)`. Vial uses it to
   recognise the keyboard; it never changes.
-- **Unlock:** Vial's unlock needs A, S, D and F held together, (2,1), (2,2), (2,3), (2,4), the same chord as ikarosu
-  `(decided)`. Every write (keymap, controls, bootloader jump) needs the keyboard unlocked.
-- **Bootloader jump (`0x0B`):** while unlocked, enters PFU's updater ([platform.md](platform.md)), so the stock
-  route back (`0B 02`, CAUTION.md way back 1) also works from our firmware, behind the chord. While locked it is
-  refused.
+- **Unlock and writes:** gated by the presence chord below. Every write (keymap, controls, bootloader jump) needs
+  Vial unlocked; Vial's unlock status lists A, S, D, F as the unlock keys.
+- **Bootloader jump (`0x0B`):** a critical write (below); then enters PFU's updater ([platform.md](platform.md)), so
+  the stock route back (`0B 02`, CAUTION.md way back 1) also works from our firmware, behind the chord.
+
+## Presence chord
+
+ikarosu's convention (team-mirae/ikarosu, `docs/presence.md`) `(decided)`:
+
+- **The chord:** A, S, D and F, (2,1)–(2,4), held together with every other key released, for 2 s. The keys still
+  type while held.
+- A gated request that arrives without a grant is refused and recorded as pending for 15 s. Holding the chord grants
+  it for 10 s; the same request sent again in that window goes through, once. For Vial the chord unlocks at once.
+- Vial stays unlocked until 10 minutes pass without a write, until Vial's Lock, or until the keyboard resets.
+- **Critical writes** need a fresh chord even while unlocked (after it, critical writes are accepted for 10 s): a
+  key whose old or new keycode is a layer key or a custom keycode ([controls.md](controls.md)) or system power,
+  keymap reset, and the bootloader jump.
+- **DIP SW1 ON** grants every chord request at once, read at each request ([matrix.md](matrix.md#dip-switches)).
+- A second, different request while one is pending or granted refuses both for 15 s.
+- Status-LED patterns for pending and granted are specified with the LEDs (later).
 
 ## Test vectors
 
@@ -56,4 +71,5 @@ Any change to the layout or the custom keycodes changes the file; the firmware m
 3. Get protocol version (`0x01`) → `00 09`. Vial get keyboard id (`FE 00`) → `06 00 00 00` then
    `c5 ff 30 ed 58 20 a5 4b`. Get layer count (`0x11`) → `04`.
 4. Get keycode (`0x04`) layer 0, row 4, column 0 → `52 21` with the default keymap.
-5. Locked: set keycode → refused, keymap unchanged; bootloader jump → refused, keyboard stays up.
+5. Locked, SW1 OFF: set keycode → refused, keymap unchanged; bootloader jump → refused, keyboard stays up.
+6. SW1 ON: the same requests go through without the chord.

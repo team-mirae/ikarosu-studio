@@ -17,6 +17,7 @@ CAUTION.md, way back 3: no image goes on a keyboard until every path below is in
 | 2 | USB never configured | deadline | enters the updater |
 | 3 | Fault or unexpected interrupt | exception handlers | enters the updater |
 | 4 | User holds Esc at reset or plug-in | start-up check | enters the updater |
+| 4b | DIP SW6 ON at start-up | start-up check | enters the updater |
 | 5 | Explicit request | `AT+BOOT` on the console ([console.md](console.md)) | enters the updater |
 | 6 | Image dies before the watchdog starts | nothing in firmware | SW1 long press → ST ROM DFU → RDP regression (mass erase). Last resort, CAUTION.md way back 4; never without the user |
 
@@ -74,6 +75,13 @@ Path 6 is why start-up must reach the watchdog arm (step 4 in platform.md) with 
 - Works on a cold plug-in and on a reset (SW1 short press, restart).
 - Deliberate addition: the reference prober has no key escape.
 
+## 4b. DIP SW6 `(decided)`
+
+Same check, same time and same method as Esc, on matrix position (6,5) (row `PA15`, column `PC10`): two samples
+at least 20 ms apart, both closed → enter the updater. ikarosu's convention: SW6 is the way back that needs no
+key and no host. The DIP wiring is `(unverified)`; if (6,5) turns out to read closed with SW6 OFF, every start
+lands in the updater, which is safe and shows up at once. Leave SW6 OFF in normal use.
+
 ## 5. Explicit request
 
 `AT+BOOT` replies `OK`, waits about 100 ms so the host reads it, then enters the updater ([console.md](console.md)).
@@ -116,5 +124,6 @@ needs the user's OK and a line in docs/hardware-log.md.
 2. Hardware sequence (**unverified**, needs the user's OK): install the image; `AT+FAILTEST=HANG`; the updater
    interface appears within 10 s; power-cycle (the image starts again); `AT+FAILTEST=FAULT`; updater within 1 s;
    power-cycle; `AT+FAILTEST=LOCKUP`; updater within 10 s; power-cycle; `AT+FAILTEST=USB`; updater after about
-   20 s; power-cycle while holding Esc; updater instead of the console. Power-cycle means USB unplugged with no
+   20 s; power-cycle while holding Esc; updater instead of the console; SW6 ON, power-cycle; updater; SW6 OFF.
+   Power-cycle means USB unplugged with no
    batteries fitted, or the power button.

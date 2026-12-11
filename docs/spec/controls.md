@@ -92,9 +92,9 @@ Scrolling through the stick (a later spec) uses the same curve scaled by 0.4.
 
 ## Persistence
 
-The pad flags, the sensitivity level and the acceleration flag survive power cycles, stored with the keymap
-([keymap.md](keymap.md#storage), open decision). A changed setting is saved no sooner than 2 s after the last change,
-so stepping through levels costs one write. Until storage is decided they reset to the defaults at every start.
+The pad flags, the sensitivity level and the acceleration flag survive power cycles, in the settings record at EEPROM `0x3C00`
+([keymap.md](keymap.md#storage)). A changed setting is saved no sooner than 2 s after the last change, so stepping
+through levels costs one write.
 
 ## Console (testing)
 

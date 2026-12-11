@@ -70,9 +70,6 @@ processing.
 
 ## Open decisions for the user
 
-- **Keymap and settings storage** ([keymap.md](keymap.md#storage)): our own EEPROM area, stock's blocks, or
-  internal flash.
-- **DIP switches** ([matrix.md](matrix.md#dip-switches)): what each of the six does; nothing until decided.
 - **Default layer 2** ([keymap.md](keymap.md)): where our controls sit is a proposal.
 
 - **Esc held at reset enters the updater** ([failsafe.md](failsafe.md)). Proposed for every image from milestone 1

@@ -38,10 +38,20 @@ and keys in each row are assumed to run left to right with the column number `(J
 
 ### DIP switches
 
-`SW2`, six positions, on row 6 columns 0–5, closed = on `(likely: dmk notes; US saw (6,4) closed with switch 5
-on)`. They are switches, not keys: they never produce key events. The firmware reads them like any position and
-exposes their state (console now, behaviour later). What each switch does is an open decision; until then they
-do nothing `(decided)`.
+`SW2`, six positions: switch `n` at (6, n − 1), closed = ON `(likely: dmk notes; US saw (6,4) closed with switch 5
+on)`. They are switches, not keys: they never produce key events. Meanings follow ikarosu's conventions
+`(decided 2026-12-11)`:
+
+| Switch | Position | When read | ON means |
+|---|---|---|---|
+| SW1 | (6,0) | at every request that needs the presence chord | the chord is granted at once ([vial.md](vial.md#presence-chord)): a bench switch for a keyboard whose chord cannot be held |
+| SW2 | (6,1) | once, at start-up | diagnostics: the keyboard firmware adds the diagnostic serial console ([console.md](console.md)) as a second USB function; OFF = no console |
+| SW3–SW5 | (6,2)–(6,4) | — | nothing (reserved) |
+| SW6 | (6,5) | once, at start-up | recovery: enter PFU's updater instead of starting ([failsafe.md](failsafe.md)); the way back when keys and the host do not work. Never ST's ROM DFU |
+
+Start-up reads (SW2, SW6) take two samples at least 20 ms apart, as the Esc check does, and need both to agree.
+Changing SW2 or SW6 therefore takes a power cycle; SW1 works at once. The diagnostic image (milestone 1) honours
+SW6 only; it is a console already.
 
 ### Virtual positions
 
