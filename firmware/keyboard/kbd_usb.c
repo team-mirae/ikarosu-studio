@@ -31,7 +31,10 @@ void matrix_init(void);
 #define IK_USB_PID 0x494C
 
 enum { ITF_KBD, ITF_EXTRA, ITF_TIDE, ITF_VIAL, ITF_CDC_COMM, ITF_CDC_DATA };
-enum { HID_KBD, HID_EXTRA, HID_TIDE, HID_VIAL }; /* TinyUSB HID instances, in interface order */
+enum { HID_KBD, HID_EXTRA, HID_TIDE, HID_VIAL, HID_COUNT }; /* TinyUSB HID instances, in interface order */
+/* Every HID interface in the configuration needs a TinyUSB HID instance, or SET_CONFIGURATION is stalled (seen on
+ * hardware 2026-12-11: the image then fell back to PFU's updater after the 20 s deadline). */
+_Static_assert(CFG_TUD_HID == HID_COUNT, "CFG_TUD_HID must equal the number of HID interfaces");
 enum { RID_MOUSE = 1, RID_CONSUMER = 2, RID_SYSTEM = 3 };
 
 #define EP_KBD 0x81
