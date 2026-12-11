@@ -52,6 +52,9 @@ Path 6 is why start-up must reach the watchdog arm (step 4 in platform.md) with 
   present: `PC5` as a digital input, high = VBUS ([power.md](power.md#vbus-sense-pc5)); the 20 s restart each time
   VBUS appears and the count stops for good once the host has configured the device. Without this an image on
   batteries ends in the updater 20 s after start and waits there for ever.
+- **USB power without a host** (a power bank or charger, observed 2026-12-11): VBUS is present but nothing
+  configures the device, so the keyboard enters the updater after 20 s. Kept deliberately `(decided 2026-12-11,
+  user)`: counting only once a host has sent a request was considered and declined. On a power bank, use batteries.
 
 ## 3. Faults
 
