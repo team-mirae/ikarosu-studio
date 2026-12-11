@@ -21,6 +21,7 @@
 /* Custom keycodes (controls.md; Vial's 0x7E00 + index). */
 #define KC_CUSTOM 0x7E00u
 enum {
+    CK_USB = 0, CK_BT_1, CK_BT_2, CK_BT_3, CK_BT_4, CK_PAIR_1, CK_PAIR_2, CK_PAIR_3, CK_PAIR_4, CK_BATTERY,
     CK_PADS_ON = 10, CK_PADS_OFF, CK_PADS_TOGGLE, /* 13-24: per pad on/off/toggle, SL FL FR SR */
     CK_STICK_FASTER = 25, CK_STICK_SLOWER, CK_STICK_1, /* 27-36: Stick 1-10 */
     CK_ACCEL_ON = 37, CK_ACCEL_OFF, CK_ACCEL_TOGGLE,
@@ -64,6 +65,9 @@ typedef struct {
     uint8_t pads;           /* bit 0 SL, 1 FL, 2 FR, 3 SR */
     uint8_t stick;          /* 1-10 */
     bool accel;
+
+    /* output, Bluetooth and battery controls (0-9, 40) for the keyboard task: custom index + 1, 0 = none */
+    uint8_t control_req;
 } ik_keys;
 
 void ik_keys_init(ik_keys *k);

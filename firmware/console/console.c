@@ -672,6 +672,154 @@ static void cmd_controls(const cmd_t *c, unsigned argc, char **argv)
 }
 #endif
 
+#if IK_CONSOLE_BT
+/* bluetooth.md and power.md "Console" */
+static void cmd_btstat(const cmd_t *c, unsigned argc, char **argv)
+{
+    (void)c, (void)argc, (void)argv;
+    port_bt_t b;
+    port_bt_stat(&b);
+    ik_line l;
+    lb_reset(&l);
+    lb_str(&l, "+BTSTAT: present=");
+    lb_dec(&l, (uint32_t)b.present);
+    lb_str(&l, " version=");
+    lb_str(&l, b.version);
+    lb_str(&l, " output=");
+    lb_str(&l, b.output);
+    lb_str(&l, " link=");
+    lb_str(&l, b.link);
+    lb_str(&l, " mask=");
+    if (b.mask < 0)
+        lb_str(&l, "?");
+    else
+        lb_hex(&l, (uint32_t)b.mask, 1);
+    lb_str(&l, " passkey=");
+    lb_dec(&l, (uint32_t)b.passkey);
+    lb_str(&l, " rx_frames=");
+    lb_dec(&l, b.rx_frames);
+    lb_str(&l, " rx_dropped=");
+    lb_dec(&l, b.rx_dropped);
+    lb_str(&l, " rx_errors=");
+    lb_dec(&l, b.rx_errors);
+    lb_str(&l, " cmd_timeouts=");
+    lb_dec(&l, b.cmd_timeouts);
+    put(&l, OUT_TIMEOUT_MS);
+    ok();
+}
+
+static void cmd_btaddr(const cmd_t *c, unsigned argc, char **argv)
+{
+    (void)c, (void)argc, (void)argv;
+    uint8_t a[6];
+    if (port_bt_addr(a)) {
+        error("not present");
+        return;
+    }
+    ik_line l;
+    lb_reset(&l);
+    lb_str(&l, "+BTADDR: ");
+    for (int i = 5; i >= 0; i--) {
+        lb_hex(&l, a[i], 2);
+        if (i)
+            lb_char(&l, ':');
+    }
+    put(&l, OUT_TIMEOUT_MS);
+    ok();
+}
+
+/* <USB|1..4> (or ALL for unpair) -> 0..4, 0 = USB / all; -1 bad */
+static int bt_arg(const char *s, const char *zero)
+{
+    if (eq_nocase(s, zero))
+        return 0;
+    if (s[0] >= '1' && s[0] <= '4' && !s[1])
+        return s[0] - '0';
+    return -1;
+}
+
+static void bt_run(const cmd_t *c, port_bt_op op, int n)
+{
+    if (n < 0) {
+        usage(c);
+        return;
+    }
+    if (port_bt_op_run(op, (unsigned)n)) {
+        error("refused");
+        return;
+    }
+    ok();
+}
+
+static void cmd_bt(const cmd_t *c, unsigned argc, char **argv) { (void)argc, bt_run(c, PORT_BT_SELECT, bt_arg(argv[0], "USB")); }
+static void cmd_btpair(const cmd_t *c, unsigned argc, char **argv)
+{
+    (void)argc;
+    int n = bt_arg(argv[0], "-");
+    bt_run(c, PORT_BT_PAIR, n == 0 ? -1 : n);
+}
+static void cmd_btunpair(const cmd_t *c, unsigned argc, char **argv) { (void)argc, bt_run(c, PORT_BT_UNPAIR, bt_arg(argv[0], "ALL")); }
+
+static void cmd_btrssi(const cmd_t *c, unsigned argc, char **argv)
+{
+    (void)c, (void)argc, (void)argv;
+    if (port_bt_op_run(PORT_BT_RSSI, 0)) {
+        error("not present");
+        return;
+    }
+    int dbm = 0;
+    for (unsigned i = 0; i < 50 && !port_bt_rssi(&dbm); i++)
+        port_sleep_ms(10);
+    if (!port_bt_rssi(&dbm)) {
+        error("no reply");
+        return;
+    }
+    ik_line l;
+    lb_reset(&l);
+    lb_str(&l, "+BTRSSI: ");
+    lb_sdec(&l, dbm);
+    put(&l, OUT_TIMEOUT_MS);
+    ok();
+}
+
+static void power_line(void)
+{
+    port_power_t p;
+    port_power(&p);
+    ik_line l;
+    lb_reset(&l);
+    lb_str(&l, "+POWER: vbus=");
+    lb_dec(&l, (uint32_t)p.vbus);
+    lb_str(&l, " batt_cv=");
+    if (p.have)
+        lb_dec(&l, p.cv);
+    else
+        lb_str(&l, "none");
+    lb_str(&l, " band=");
+    lb_str(&l, p.band);
+    lb_str(&l, " samples_m=");
+    lb_dec(&l, p.m);
+    lb_str(&l, " age_ms=");
+    lb_dec(&l, p.age_ms);
+    put(&l, OUT_TIMEOUT_MS);
+    ok();
+}
+
+static void cmd_power(const cmd_t *c, unsigned argc, char **argv)
+{
+    (void)c, (void)argc, (void)argv;
+    power_line();
+}
+
+static void cmd_batt(const cmd_t *c, unsigned argc, char **argv)
+{
+    (void)c, (void)argc, (void)argv;
+    port_power_measure();
+    port_sleep_ms(40); /* 10 ms settling plus the conversions, stepped by the main loop */
+    power_line();
+}
+#endif
+
 #if IK_CONSOLE_EEWRITE
 /* AT+EEWRITE=<off>,<hex bytes>: 1-16 bytes into our EEPROM area only (eeprom.md "Writing"); the guards are in
  * eeprom.c, the presence gate in the port. */
@@ -817,6 +965,16 @@ static const cmd_t commands[] = {
 #endif
 #if IK_CONSOLE_BUS || IK_CONSOLE_EEREAD
     {"EEREAD", "AT+EEREAD=PB9,PB8,<addr>,<off>,<n>", "2-byte memory address, read n bytes", cmd_eeread, 5, 5},
+#endif
+#if IK_CONSOLE_BT
+    {"BTSTAT", "AT+BTSTAT", "Bluetooth link state and counters", cmd_btstat, 0, 0},
+    {"BTADDR", "AT+BTADDR", "the nRF52's Bluetooth address", cmd_btaddr, 0, 0},
+    {"BT", "AT+BT=<USB|1..4>", "select the output (as the controls)", cmd_bt, 1, 1},
+    {"BTPAIR", "AT+BTPAIR=<1..4>", "pair a slot (as the controls)", cmd_btpair, 1, 1},
+    {"BTUNPAIR", "AT+BTUNPAIR=<1..4|ALL>", "delete a slot's bond, or all", cmd_btunpair, 1, 1},
+    {"BTRSSI", "AT+BTRSSI", "signal strength of the current link", cmd_btrssi, 0, 0},
+    {"POWER", "AT+POWER", "VBUS and the last battery measurement", cmd_power, 0, 0},
+    {"BATT", "AT+BATT", "measure the battery now (without VBUS) and show it", cmd_batt, 0, 0},
 #endif
 #if IK_CONSOLE_EEWRITE
     {"EEWRITE", "AT+EEWRITE=<off>,<hex bytes>", "write 1-16 bytes in 0x3C00-0x5A8F (presence)", cmd_eewrite, 2, 2},

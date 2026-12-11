@@ -8,7 +8,7 @@ fw = os.path.join(here, "..", "..", "firmware")
 EE_ADDR = 0x20010000
 
 
-def start(eeprom):
+def start(eeprom, usart2_socket=None):
     out = os.path.join(here, "build")
     os.makedirs(out, exist_ok=True)
     subprocess.run(["arm-none-eabi-gcc", "-mcpu=cortex-m4", "-mthumb", "-nostdlib", "-Wl,-Ttext=0x08000000",
@@ -21,7 +21,8 @@ def start(eeprom):
     subprocess.run(["arm-none-eabi-ld", "-e", "0", "--section-start=.data=0x%08x" % EE_ADDR, "-b", "binary",
                     os.path.basename(eeprom), "-o", ee_elf], check=True, cwd=os.path.dirname(os.path.abspath(eeprom)))
     return subprocess.Popen(
-        ["qemu-system-arm", "-M", "b-l475e-iot01a", "-display", "none", "-monitor", "none", "-serial", "stdio",
+        ["qemu-system-arm", "-M", "b-l475e-iot01a", "-display", "none", "-monitor", "none", "-serial", "stdio"]
+        + (["-serial", "unix:%s,server=on,wait=on" % usart2_socket] if usart2_socket else []) + [
          "-semihosting-config", "enable=on,target=native", "-kernel", os.path.join(out, "stub.elf"),
          "-device", "loader,file=" + os.path.join(fw, "build/qemu/ikarosu-kbd-qemu.elf"),
          "-device", "loader,file=" + ee_elf],

@@ -30,7 +30,7 @@ B_EXTRA   ?=
 ARCH    := -mcpu=cortex-m4 -mthumb -mfloat-abi=soft
 CFLAGS  := $(ARCH) -std=gnu11 -Os -g3 -ffreestanding -fno-builtin -fno-common -ffunction-sections -fdata-sections \
            -fno-tree-loop-distribute-patterns -Wall -Wextra -Werror -Wno-unused-parameter \
-           -DSTM32L433xx -DIK_VERSION='"0.1.0+g$(VERSION)"' -DIK_ESC_CHECK=$(ESC_CHECK) -DIK_KEYBOARD=$(KBD) -DIK_QEMU=$(QEMU) -DIK_CONSOLE_BUS=$(if $(filter 1,$(KBD)),0,1) -DIK_CONSOLE_MATRIX=$(KBD) -DIK_CONSOLE_EEREAD=1 -DIK_CONSOLE_EEWRITE=$(KBD) $(B_EXTRA) \
+           -DSTM32L433xx -DIK_VERSION='"0.1.0+g$(VERSION)"' -DIK_ESC_CHECK=$(ESC_CHECK) -DIK_KEYBOARD=$(KBD) -DIK_QEMU=$(QEMU) -DIK_CONSOLE_BUS=$(if $(filter 1,$(KBD)),0,1) -DIK_CONSOLE_MATRIX=$(KBD) -DIK_CONSOLE_EEREAD=1 -DIK_CONSOLE_EEWRITE=$(KBD) -DIK_CONSOLE_BT=$(KBD) $(B_EXTRA) \
            -isystem include/libc -Iusb -I$(TUSB) -I$(B)/gen
 LDFLAGS := $(ARCH) -nostdlib -nostartfiles -Wl,-T,link.ld -Wl,--gc-sections -Wl,-Map,$(B)/$(NAME).map \
            -Wl,--no-warn-rwx-segments -Wl,-z,max-page-size=8
@@ -40,7 +40,7 @@ SRC := main.c \
        console/console.c console/fmt.c \
        i2c/i2c.c $(if $(filter 1,$(QEMU)),i2c/i2c_hal_qemu.c platform/qemu.c,i2c/i2c_hal_stm32.c) \
        $(if $(filter 1,$(KBD)),keyboard/kbd_usb.c keyboard/matrix_stm32.c keyboard/keys.c keyboard/keymap.c \
-         keyboard/debounce.c keyboard/leds_pattern.c keyboard/leds_stm32.c keyboard/presence.c keyboard/storage.c keyboard/pointer.c keyboard/stick.c keyboard/ps2_stm32.c i2c/eeprom.c vial/vial.c tide/tide.c tide/crypto.c $(TUSB)/class/hid/hid_device.c,usb/usb_descriptors.c) \
+         keyboard/debounce.c keyboard/leds_pattern.c keyboard/leds_stm32.c keyboard/presence.c keyboard/storage.c keyboard/pointer.c keyboard/stick.c keyboard/ps2_stm32.c bt/bt.c bt/bt_stm32.c bt/power_stm32.c i2c/eeprom.c vial/vial.c tide/tide.c tide/crypto.c $(TUSB)/class/hid/hid_device.c,usb/usb_descriptors.c) \
        ../common/crc32.c \
        $(TUSB)/tusb.c $(TUSB)/common/tusb_fifo.c \
        $(TUSB)/device/usbd.c \

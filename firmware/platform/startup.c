@@ -14,13 +14,14 @@ void SysTick_Handler(void);
 void USB_IRQHandler(void);
 #if IK_KEYBOARD
 void EXTI9_5_IRQHandler(void); /* pointing-stick PS/2 clock (keyboard/ps2_stm32.c) */
+void USART2_IRQHandler(void);  /* nRF52 link (bt/bt_stm32.c) */
 #endif
 
 __attribute__((naked, noreturn)) void Reset_Handler(void);
 __attribute__((naked, noreturn)) void ik_fault(void);
 
 /*
- * Every exception and interrupt except reset, SysTick, USB (and in the keyboard firmware EXTI9_5) enters the updater. That covers NMI, HardFault,
+ * Every exception and interrupt except reset, SysTick, USB (and in the keyboard firmware EXTI9_5 and USART2) enters the updater. That covers NMI, HardFault,
  * MemManage, BusFault, UsageFault, SVCall, DebugMon, PendSV and every interrupt line this image never enables.
  */
 #define FAULT ((void (*)(void))ik_fault)
@@ -35,6 +36,7 @@ __attribute__((section(".vectors"), used)) void (*const ik_vectors[16 + IRQ_COUN
     [16 + IRQ_USB_FS] = USB_IRQHandler,
 #if IK_KEYBOARD
     [16 + IRQ_EXTI9_5] = EXTI9_5_IRQHandler,
+    [16 + IRQ_USART2] = USART2_IRQHandler,
 #endif
 };
 #pragma GCC diagnostic pop

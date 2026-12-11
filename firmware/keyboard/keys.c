@@ -257,7 +257,8 @@ static void custom_press(ik_keys *k, unsigned i)
     } else if (i >= CK_NPOINT_ON && i <= CK_NPOINT_TOGGLE) {
         set_flag(&k->natural_point, k->profile, i - CK_NPOINT_ON);
     }
-    /* 0-9 and 40 (output, Bluetooth, battery, pair): nothing until the Bluetooth spec. */
+    else if (i <= CK_BATTERY || i == CK_PAIR)
+        k->control_req = (uint8_t)(i + 1u); /* carried out by the keyboard task (bluetooth.md "Controls") */
 }
 
 /* ------------------------------------------------------------------------------------------------ apply */

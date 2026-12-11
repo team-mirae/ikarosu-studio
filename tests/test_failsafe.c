@@ -32,6 +32,24 @@ static void usb_deadline(void)
     CHECK(!ik_usb_deadline_expired(&d, 20999));
     ik_usb_deadline_configured(&d);
     CHECK(!ik_usb_deadline_expired(&d, 1000000)); /* gone for the rest of the run */
+    /* power.md vector 5: keyboard images count only while VBUS is present */
+    ik_usb_deadline v;
+    ik_usb_deadline_restart(&v, 0);
+    for (uint64_t t = 0; t <= 60000; t += 10) {
+        ik_usb_deadline_vbus(&v, false, t);
+        CHECK(!ik_usb_deadline_expired(&v, t));
+    }
+    for (uint64_t t = 60010; t < 80000; t += 10) { /* VBUS seen from 60,010 ms (last read without it: 60,000) */
+        ik_usb_deadline_vbus(&v, true, t);
+        CHECK(!ik_usb_deadline_expired(&v, t));
+    }
+    ik_usb_deadline_vbus(&v, true, 80000);
+    CHECK(ik_usb_deadline_expired(&v, 80000)); /* 20 s after VBUS appeared */
+    ik_usb_deadline_restart(&v, 0);
+    ik_usb_deadline_configured(&v);
+    ik_usb_deadline_vbus(&v, false, 5);
+    ik_usb_deadline_vbus(&v, true, 10);
+    CHECK(!ik_usb_deadline_expired(&v, 1000000)); /* configured stays configured */
     ik_usb_deadline_restart(&d, 50000);           /* AT+FAILTEST=USB */
     CHECK(!ik_usb_deadline_expired(&d, 69999));
     CHECK(ik_usb_deadline_expired(&d, 70000));

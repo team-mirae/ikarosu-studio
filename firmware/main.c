@@ -95,6 +95,9 @@ void port_poll(void)
         rx_drain();
         tud_cdc_write_flush();
     }
+#if IK_KEYBOARD
+    ik_usb_deadline_vbus(&usb_deadline, keyboard_vbus(), platform_now_ms()); /* failsafe.md section 2 */
+#endif
     if (ik_usb_deadline_expired(&usb_deadline, platform_now_ms()))
         ik_enter_updater();
 #endif

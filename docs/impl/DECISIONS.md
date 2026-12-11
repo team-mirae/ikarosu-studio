@@ -87,7 +87,21 @@ chip UID and flash size are made up, there is no USB (and so no configuration de
 USART1 (QEMU's serial0). The I²C pin layer is swapped for a bit-level 24C256 model (`i2c/i2c_hal_qemu.c`) whose
 32 KiB QEMU loads at `0x20010000`, so the real I²C master, EEPROM and profile-storage code run against a real dump.
 `tests/qemu/kbd_console.py DUMP AT...` drives it; `make qemu` boots it with a blank EEPROM. With `IK_QEMU` 0 every
-branch folds away: the hardware image is unchanged. Next: an nRF52 model on USART2 for the Bluetooth link.
+branch folds away: the hardware image is unchanged. The nRF52 model on USART2 (QEMU's second serial port) is `tests/qemu/nrf52_emu.py`; `bt_e2e.py` drives it.
+
+**D-BT: the Bluetooth link is a portable state machine (`firmware/bt/bt.c`) under a two-function port.**
+`bt_port_tx` queues a whole frame or refuses it; `bt_port_pb6` drives the wake line. USART2 runs from its interrupt
+through 256-byte rings (`bt_stm32.c`), drained by the main loop; nothing waits. Commands go through an 8-entry queue
+with one in flight: a reply is matched by its `cmd` (the mask by link state `05`), 200 ms timeout, one retry for
+queries; commands without a reply keep a 20 ms gap, bond erases 1.5 s. Before the nRF52 is present only the
+address and version queries are queued; a control used before then sets `need_route`, and the first mask after
+presence runs start-up step 7 for the current output. An address frame nobody asked for (the nRF52 rebooted)
+restarts at step 6. Key reports keep press order in a 32-entry list and report its first six. Controls 0–9 and 40
+reach the keyboard task as `control_req` from `keys.c`; passkey entry is intercepted before key processing, and a key
+pressed during it has its release swallowed too. While the output is Bluetooth, USB gets one all-released report of
+each kind and nothing more. Power (`power_stm32.c`): `PC5` debounced, the battery measured by a two-state machine
+(10 ms settle, then ten conversions); in QEMU, USB power is assumed and the ADC is not touched. Tests: `test_bt`
+(every bluetooth.md/power.md vector that runs without hardware), `test_failsafe` (VBUS-gated deadline), `bt_e2e`.
 
 ### Image and packer
 

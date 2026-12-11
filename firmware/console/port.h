@@ -86,6 +86,26 @@ void port_store(port_store_t *s);
 /* AT+EEWRITE (keyboard firmware only): returns an ik_ee_status (i2c/eeprom.h). */
 int port_ee_write(uint16_t off, const uint8_t *data, unsigned n);
 
+/* Bluetooth and power (keyboard firmware only; bluetooth.md and power.md "Console"). */
+typedef struct {
+    int present, mask, passkey;
+    const char *version, *output, *link;
+    uint32_t rx_frames, rx_dropped, rx_errors, cmd_timeouts;
+} port_bt_t;
+void port_bt_stat(port_bt_t *s);
+int port_bt_addr(uint8_t a[6]);            /* 0 = known */
+typedef enum { PORT_BT_SELECT, PORT_BT_PAIR, PORT_BT_UNPAIR, PORT_BT_RSSI } port_bt_op;
+int port_bt_op_run(port_bt_op op, unsigned n); /* 0 done; -1 refused or not present */
+int port_bt_rssi(int *dbm);                /* 1 = a reply arrived */
+typedef struct {
+    int vbus, have;
+    unsigned cv, m;
+    const char *band;
+    uint32_t age_ms;
+} port_power_t;
+void port_power(port_power_t *p);
+void port_power_measure(void);
+
 /* Never return. Called after OK has been written and about 100 ms have passed. */
 void port_enter_updater(void);
 void port_restart(void);

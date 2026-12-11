@@ -16,6 +16,9 @@ typedef enum {
     LED_CHORD,    /* A S D F held while a request is pending: all blue, steady */
     LED_GRANTED,  /* granted, 10 s window: all blue, 2 Hz */
     LED_CONFLICT, /* conflicting requests refused for 15 s: all red, 2 Hz */
+    LED_BT_PAIRING,   /* bluetooth.md "Status LEDs": LED arg (slot) blue, 4 Hz */
+    LED_BT_CONNECTED, /* LED arg (slot) blue, steady (2 s after a connection) */
+    LED_BATTERY,      /* power.md "Battery display": arg = band 0 very low ... 3 full, 4 USB */
 } ik_led_mode;
 
 enum { LED_R = 1, LED_G = 2, LED_B = 4 };
@@ -31,10 +34,13 @@ unsigned ik_ansi_led_slot(uint64_t ms);
 /* The frame a mode shows at time ms. Portable. */
 ik_led_frame ik_led_frame_at(ik_led_mode m, uint64_t ms);
 
+/* The same with an argument (slot or band) for the Bluetooth and battery modes. */
+ik_led_frame ik_led_frame_arg(ik_led_mode m, unsigned arg, uint64_t ms);
+
 /* Presence patterns override ANSI mode; the conflict pattern overrides everything. */
 ik_led_mode ik_led_mode_pick(int conflict, int granted, int chord_held, int pending, int ansi);
 
 /* Hardware: show the frame for this mode now; everything dark and PA14 back to reset state for LED_OFF. */
-void leds_task(uint64_t ms, ik_led_mode m);
+void leds_task(uint64_t ms, ik_led_mode m, unsigned arg);
 
 #endif

@@ -27,6 +27,8 @@
 #include "../console/console.h"
 #include "../i2c/eeprom.h"
 #include "../i2c/i2c.h"
+#include "../bt/bt.h"
+#include "../bt/bt_hw.h"
 #include "tusb.h"
 
 void matrix_init(void);
@@ -206,6 +208,12 @@ const uint16_t *tud_descriptor_string_cb(uint8_t index, uint16_t langid)
 /* ------------------------------------------------------------------------------------------------ state */
 
 static ik_keymap profiles[KB_PROFILES]; /* RAM: Vial edits the active one */
+static ik_bt bt;                        /* Bluetooth link (bluetooth.md); output USB at every start */
+static bool bt_started;
+static uint16_t passkey_swallowed[DB_ROWS]; /* keys pressed during passkey entry: their releases are swallowed too */
+#define BATTERY_SHOW_MS 3000u
+#define BT_CONNECTED_SHOW_MS 2000u
+static uint64_t battery_show_until;
 static ik_keymap defaults[KB_PROFILES]; /* built-in, for Vial's keymap reset */
 static ik_vial vial;
 static ik_store store;
@@ -417,6 +425,7 @@ static void board_startup(void)
 void keyboard_init(void)
 {
     board_startup();
+    power_init(); /* PC5 from the start: the USB deadline counts only with VBUS (failsafe.md section 2) */
     ik_profiles_default(profiles);
     ik_profiles_default(defaults);
     ik_vial_init(&vial);
@@ -442,8 +451,21 @@ static void process_matrix(void)
             if (!(diff & (1u << c)))
                 continue;
             diff &= (uint16_t)~(1u << c);
-            if (ik_keys_scan_position_is_key(r, c))
-                ik_keys_event(&keys, profiles, r, c, (now[r] >> c) & 1u);
+            if (!ik_keys_scan_position_is_key(r, c))
+                continue;
+            bool down = (now[r] >> c) & 1u;
+            if (down && ik_bt_passkey_active(&bt)) { /* bluetooth.md "Passkey entry": digits go to the nRF52 */
+                uint16_t kc = ik_keys_resolve(&keys, &profiles[keys.profile], r, c);
+                if (kc <= 0xFF)
+                    ik_bt_passkey_key(&bt, kc, platform_now_ms());
+                passkey_swallowed[r] |= (uint16_t)(1u << c);
+                continue;
+            }
+            if (!down && (passkey_swallowed[r] >> c) & 1u) {
+                passkey_swallowed[r] &= (uint16_t)~(1u << c);
+                continue;
+            }
+            ik_keys_event(&keys, profiles, r, c, down);
         }
         processed[r] = now[r];
     }
@@ -575,6 +597,113 @@ static void vial_task(void)
         vial_io.reply = false;
 }
 
+/* ------------------------------------------------------------------------------- Bluetooth and output */
+
+bool keyboard_vbus(void) { return power_vbus(); }
+
+/* Controls 0-9 and 40 (bluetooth.md "Controls", power.md "Battery display"). */
+static void controls_task(uint64_t now)
+{
+    unsigned req = keys.control_req;
+    if (!req)
+        return;
+    keys.control_req = 0;
+    unsigned i = req - 1u;
+    if (i == CK_USB) {
+        ik_bt_select(&bt, 0, now);
+    } else if (i >= CK_BT_1 && i <= CK_BT_4) {
+        ik_bt_select(&bt, i - CK_BT_1 + 1u, now);
+    } else if ((i >= CK_PAIR_1 && i <= CK_PAIR_4) || i == CK_PAIR) {
+        unsigned n = i == CK_PAIR ? 0u : i - CK_PAIR_1 + 1u;
+        if (ik_bt_pair(&bt, n, now))
+            battery_show_until = now + BATTERY_SHOW_MS; /* refused on a very low battery: show it */
+    } else if (i == CK_BATTERY) {
+        power_measure_request();
+        battery_show_until = now + BATTERY_SHOW_MS;
+    }
+}
+
+/* While the output is Bluetooth: USB gets everything released once (bluetooth.md "Controls"). */
+static void usb_release(void)
+{
+    static const uint8_t zero_kbd[KB_NKRO_REPORT_LEN];
+    if (memcmp(sent.kbd, zero_kbd, sizeof zero_kbd) && tud_hid_n_ready(HID_KBD)) {
+        if (send_kbd_report(zero_kbd))
+            memset(sent.kbd, 0, sizeof sent.kbd);
+    }
+    if (!tud_hid_n_ready(HID_EXTRA))
+        return;
+    if (sent.consumer) {
+        const uint16_t u = 0;
+        if (tud_hid_n_report(HID_EXTRA, RID_CONSUMER, &u, sizeof u))
+            sent.consumer = 0;
+    } else if (sent.system) {
+        const uint8_t v = 0;
+        if (tud_hid_n_report(HID_EXTRA, RID_SYSTEM, &v, sizeof v))
+            sent.system = 0;
+    } else if (sent.buttons) {
+        const uint8_t m[5] = {0};
+        if (tud_hid_n_report(HID_EXTRA, RID_MOUSE, m, sizeof m))
+            sent.buttons = 0;
+    }
+}
+
+/* Reports to the current slot: ordered keyboard reports first, then the current state (sent only on change). */
+static void bt_send(uint64_t now)
+{
+    uint8_t r[KB_NKRO_REPORT_LEN];
+    while (keys.q_n) {
+        memcpy(r, keys.queue[keys.q_head], sizeof r);
+        if (!ik_bt_keyboard(&bt, r, sizeof r, now))
+            return;
+        ik_keys_pop_report(&keys, r);
+    }
+    ik_keys_nkro_report(&keys, r);
+    (void)ik_bt_keyboard(&bt, r, sizeof r, now);
+    ik_bt_consumer(&bt, keys.consumer);
+    ik_bt_system(&bt, keys.system ? (uint16_t)(0x80u + keys.system) : 0u); /* 0x81 power down, 0x82 sleep, 0x83 wake */
+    const ik_pointer_cfg c = pointer_cfg();
+    ik_pointer_out o;
+    if (!ik_pointer_tick(&pointer, &c, now, &o))
+        o.x = o.y = o.wheel = o.pan = 0;
+    ik_bt_mouse(&bt, ik_keys_buttons(&keys), o.x, o.y, o.wheel, o.pan, now);
+}
+
+static void bt_task(uint64_t now)
+{
+    if (!bt_started) { /* bluetooth.md "Start-up": after USB, the watchdog and the matrix are running */
+        bt_started = true;
+        bt_hw_init();
+        ik_bt_init(&bt, now);
+    }
+    power_task(now);
+    ik_bt_battery(&bt, power_vbus(), power_batt_cv());
+    bt_hw_poll(&bt, now);
+    controls_task(now);
+    ik_bt_step(&bt, now);
+}
+
+static ik_led_mode led_mode(uint64_t now, unsigned *arg)
+{
+    ik_led_mode m = presence_led_mode(keys.ansi);
+    *arg = 0;
+    if (m != LED_OFF && m != LED_ANSI)
+        return m; /* presence patterns first */
+    if (now < battery_show_until) {
+        *arg = (unsigned)ik_batt_band(power_vbus(), power_batt_cv());
+        return LED_BATTERY;
+    }
+    if (bt.output && bt.pairing) {
+        *arg = bt.output;
+        return LED_BT_PAIRING;
+    }
+    if (bt.output && bt.connected && now - bt.connected_at < BT_CONNECTED_SHOW_MS) {
+        *arg = bt.output;
+        return LED_BT_CONNECTED;
+    }
+    return m;
+}
+
 static ik_settings settings_now(void)
 {
     const ik_settings c = {keys.pads, keys.stick, keys.accel, keys.natural_scroll, keys.natural_point};
@@ -673,7 +802,10 @@ void keyboard_task(void)
         ik_stick_start(&stick, now);
     }
     ik_stick_step(&stick, now, on_motion);
-    leds_task(platform_now_ms(), presence_led_mode(keys.ansi));
+    bt_task(now);
+    unsigned led_arg;
+    ik_led_mode lm = led_mode(now, &led_arg);
+    leds_task(now, lm, led_arg);
     bool mounted = tud_mounted();
     if (mounted && !was_mounted)
         owed.kbd = owed.mouse = owed.consumer = owed.system = true;
@@ -682,16 +814,29 @@ void keyboard_task(void)
         protocol_changed = false;
         owed.kbd = true;
     }
+    bool usb_out = !ik_bt_output_is_bt(&bt);
     if (mounted) {
-        send_keyboard();
-        send_extra();
+        if (usb_out) {
+            send_keyboard();
+            send_extra();
+        } else {
+            usb_release();
+        }
         tide_task();
         vial_task();
-        save_task();
-        settings_task();
-    } else {
-        ik_pointer_stop(&pointer); /* no host to take motion: nothing accumulates (stick.md "Sleep, suspend") */
     }
+    if (!usb_out)
+        bt_send(now);
+    if ((usb_out && !mounted) || (!usb_out && !ik_bt_ready(&bt))) {
+        ik_pointer_stop(&pointer); /* no host to take motion: nothing accumulates (stick.md "Sleep, suspend") */
+        if (usb_out)
+            while (keys.q_n) { /* no host: ordered reports would be stale */
+                uint8_t r[KB_NKRO_REPORT_LEN];
+                ik_keys_pop_report(&keys, r);
+            }
+    }
+    save_task();
+    settings_task();
     busy = false;
 }
 
@@ -810,3 +955,80 @@ int port_ee_write(uint16_t off, const uint8_t *data, unsigned n)
         return IK_EE_PRESENCE;
     return (int)ik_ee_write(off, data, n);
 }
+
+/* ---------------------------------------------------------------------- console: Bluetooth and power */
+
+void port_bt_stat(port_bt_t *o)
+{
+    static const char *const outputs[5] = {"USB", "BT1", "BT2", "BT3", "BT4"};
+    o->present = bt.present;
+    o->version = bt.version[0] ? bt.version : "none";
+    o->output = outputs[bt.output <= 4 ? bt.output : 0];
+    if (!bt.output)
+        o->link = bt.connected ? "connected" : bt.advertising ? "advertising" : "idle";
+    else if (bt.pairing)
+        o->link = "pairing";
+    else if (bt.connected)
+        o->link = "connected";
+    else if (bt.mask >= 0 && !((bt.mask >> (bt.output - 1)) & 1))
+        o->link = "notpaired";
+    else
+        o->link = bt.advertising ? "advertising" : "idle";
+    o->mask = bt.mask;
+    o->passkey = bt.passkey;
+    o->rx_frames = bt.rx_frames;
+    o->rx_dropped = bt.rx_dropped;
+    o->rx_errors = bt.rx_errors;
+    o->cmd_timeouts = bt.cmd_timeouts;
+}
+
+int port_bt_addr(uint8_t a[6])
+{
+    if (!bt.present)
+        return -1;
+    memcpy(a, bt.addr, 6);
+    return 0;
+}
+
+int port_bt_op_run(port_bt_op op, unsigned n)
+{
+    uint64_t now = platform_now_ms();
+    switch (op) {
+    case PORT_BT_SELECT:
+        ik_bt_select(&bt, n, now);
+        return 0;
+    case PORT_BT_PAIR:
+        return ik_bt_pair(&bt, n, now);
+    case PORT_BT_UNPAIR:
+        if (!bt.present)
+            return -1;
+        ik_bt_unpair(&bt, n);
+        return 0;
+    case PORT_BT_RSSI:
+        if (!bt.present)
+            return -1;
+        ik_bt_rssi_query(&bt);
+        return 0;
+    }
+    return -1;
+}
+
+int port_bt_rssi(int *dbm)
+{
+    *dbm = bt.rssi;
+    return bt.rssi_valid;
+}
+
+void port_power(port_power_t *o)
+{
+    static const char *const bands[5] = {"verylow", "low", "mid", "full", "usb"};
+    uint16_t cv = power_batt_cv();
+    o->vbus = power_vbus();
+    o->have = cv != 0;
+    o->cv = cv;
+    o->m = power_batt_m();
+    o->band = bands[ik_batt_band(power_vbus(), cv)];
+    o->age_ms = cv ? (uint32_t)(platform_now_ms() - power_batt_at()) : 0u;
+}
+
+void port_power_measure(void) { power_measure_request(); }

@@ -14,6 +14,14 @@ void ik_usb_deadline_restart(ik_usb_deadline *d, uint64_t now_ms)
 
 void ik_usb_deadline_configured(ik_usb_deadline *d) { d->configured = true; }
 
+/* Keyboard images (failsafe.md section 2): the 20 s count only while VBUS is present, starting again each time VBUS
+ * appears; a configured device stays configured. */
+void ik_usb_deadline_vbus(ik_usb_deadline *d, bool vbus, uint64_t now_ms)
+{
+    if (!vbus)
+        d->start_ms = now_ms;
+}
+
 bool ik_usb_deadline_expired(const ik_usb_deadline *d, uint64_t now_ms)
 {
     return !d->configured && now_ms - d->start_ms >= IK_USB_DEADLINE_MS;

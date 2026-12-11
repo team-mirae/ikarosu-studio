@@ -50,7 +50,7 @@ static void stop(void)
     active = 0;
 }
 
-void leds_task(uint64_t ms, ik_led_mode m)
+void leds_task(uint64_t ms, ik_led_mode m, unsigned arg)
 {
     if (m == LED_OFF) {
         if (active)
@@ -59,7 +59,7 @@ void leds_task(uint64_t ms, ik_led_mode m)
     }
     if (!active)
         start();
-    ik_led_frame f = ik_led_frame_at(m, ms);
+    ik_led_frame f = ik_led_frame_arg(m, arg, ms);
     if (f.leds == shown.leds && f.rgb == shown.rgb)
         return;
     /* select lines off first, colours set, then the new selection on: no wrong colour flashes in between */

@@ -19,6 +19,7 @@ typedef struct {
 
 void ik_usb_deadline_restart(ik_usb_deadline *d, uint64_t now_ms);
 void ik_usb_deadline_configured(ik_usb_deadline *d);
+void ik_usb_deadline_vbus(ik_usb_deadline *d, bool vbus, uint64_t now_ms);
 bool ik_usb_deadline_expired(const ik_usb_deadline *d, uint64_t now_ms);
 
 /* Esc at reset (failsafe.md section 4): both samples must read pressed. */

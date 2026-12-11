@@ -593,9 +593,56 @@ static void ansi_led(void)
     CHECK_EQ_U(ik_ansi_led_slot(123456789ull * 1000u + 300u), 2);
 }
 
+static void bt_leds_and_controls(void)
+{
+    /* bluetooth.md "Status LEDs": pairing on slot 3 = LED 3 blue, 4 Hz; connected = steady */
+    ik_led_frame f = ik_led_frame_arg(LED_BT_PAIRING, 3, 10);
+    CHECK(f.leds == 0x04 && f.rgb == LED_B);
+    f = ik_led_frame_arg(LED_BT_PAIRING, 3, 130);
+    CHECK(f.leds == 0);
+    f = ik_led_frame_arg(LED_BT_PAIRING, 3, 260);
+    CHECK(f.leds == 0x04);
+    f = ik_led_frame_arg(LED_BT_CONNECTED, 1, 999);
+    CHECK(f.leds == 0x01 && f.rgb == LED_B);
+    /* power.md "Battery display" */
+    f = ik_led_frame_arg(LED_BATTERY, 3, 0);
+    CHECK(f.leds == 0x0F && f.rgb == LED_G);
+    f = ik_led_frame_arg(LED_BATTERY, 2, 0);
+    CHECK(f.leds == 0x07 && f.rgb == LED_G);
+    f = ik_led_frame_arg(LED_BATTERY, 1, 0);
+    CHECK(f.leds == 0x03 && f.rgb == LED_G);
+    f = ik_led_frame_arg(LED_BATTERY, 0, 0);
+    CHECK(f.leds == 0x01 && f.rgb == LED_R);
+    f = ik_led_frame_arg(LED_BATTERY, 4, 0);
+    CHECK(f.leds == 0x0F && f.rgb == LED_B);
+    /* Fn+Ctrl+2 (layer 3) asks the keyboard task for BT 2; Fn+Ctrl+0 for USB; Fn+Ctrl+Q for Pair (current) */
+    ik_keys k;
+    ik_keys_init(&k);
+    const struct { unsigned col; uint8_t want; } v[] = {{2, CK_BT_2 + 1}, {10, CK_USB + 1}};
+    for (unsigned i = 0; i < 2; i++) {
+        k.control_req = 0;
+        ik_keys_event(&k, P, 4, 0, true); /* Fn */
+        ik_keys_event(&k, P, 2, 0, true); /* Ctrl -> layer 3 */
+        ik_keys_event(&k, P, 0, v[i].col, true);
+        ik_keys_event(&k, P, 0, v[i].col, false);
+        ik_keys_event(&k, P, 2, 0, false);
+        ik_keys_event(&k, P, 4, 0, false);
+        CHECK_EQ_U(k.control_req, v[i].want);
+    }
+    k.control_req = 0;
+    ik_keys_event(&k, P, 4, 0, true);
+    ik_keys_event(&k, P, 2, 0, true);
+    ik_keys_event(&k, P, 1, 1, true);
+    ik_keys_event(&k, P, 1, 1, false);
+    ik_keys_event(&k, P, 2, 0, false);
+    ik_keys_event(&k, P, 4, 0, false);
+    CHECK_EQ_U(k.control_req, CK_PAIR + 1);
+}
+
 int main(void)
 {
     ik_profiles_default(P);
+    bt_leds_and_controls();
     ansi_led();
     presence_leds();
     debounce_vectors();

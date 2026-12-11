@@ -5,3 +5,4 @@ local/
 *.hfb
 dumps/
 .DS_Store
+__pycache__/
