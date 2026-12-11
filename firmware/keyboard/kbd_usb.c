@@ -214,6 +214,8 @@ static uint16_t passkey_swallowed[DB_ROWS]; /* keys pressed during passkey entry
 #define BATTERY_SHOW_MS 3000u
 #define BT_CONNECTED_SHOW_MS 2000u
 static uint64_t battery_show_until;
+static uint64_t out_show_from; /* an output control was used: show where it went (bluetooth.md "Status LEDs") */
+static uint8_t out_show;       /* 0 none, 1 USB, 2-5 slot 1-4 */
 static ik_keymap defaults[KB_PROFILES]; /* built-in, for Vial's keymap reset */
 static ik_vial vial;
 static ik_store store;
@@ -612,10 +614,13 @@ static void controls_task(uint64_t now)
     unsigned i = req - 1u;
     if (i == CK_USB) {
         ik_bt_select(&bt, 0, now);
+        out_show = 1, out_show_from = now;
     } else if (i >= CK_BT_1 && i <= CK_BT_4) {
         ik_bt_select(&bt, i - CK_BT_1 + 1u, now);
+        out_show = (uint8_t)(i - CK_BT_1 + 2u), out_show_from = now;
     } else if ((i >= CK_PAIR_1 && i <= CK_PAIR_4) || i == CK_PAIR) {
         unsigned n = i == CK_PAIR ? 0u : i - CK_PAIR_1 + 1u;
+        out_show = 0;
         if (ik_bt_pair(&bt, n, now))
             battery_show_until = now + BATTERY_SHOW_MS; /* refused on a very low battery: show it */
     } else if (i == CK_BATTERY) {
@@ -684,8 +689,9 @@ static void bt_task(uint64_t now)
     ik_bt_step(&bt, now);
 }
 
-static ik_led_mode led_mode(uint64_t now, unsigned *arg)
+static ik_led_mode led_mode(uint64_t now, unsigned *arg, uint64_t *ms)
 {
+    *ms = now;
     ik_led_mode m = presence_led_mode(keys.ansi);
     *arg = 0;
     if (m != LED_OFF && m != LED_ANSI)
@@ -693,6 +699,15 @@ static ik_led_mode led_mode(uint64_t now, unsigned *arg)
     if (now < battery_show_until) {
         *arg = (unsigned)ik_batt_band(power_vbus(), power_batt_cv());
         return LED_BATTERY;
+    }
+    if (out_show) {
+        uint64_t t = now - out_show_from;
+        if (t < (out_show == 1 ? OUT_USB_SHOW_MS : OUT_BT_SHOW_MS)) {
+            *ms = t;
+            *arg = out_show == 1 ? 0u : out_show - 1u;
+            return out_show == 1 ? LED_OUT_USB : LED_OUT_BT;
+        }
+        out_show = 0;
     }
     if (bt.output && bt.pairing) {
         *arg = bt.output;
@@ -805,8 +820,9 @@ void keyboard_task(void)
     ik_stick_step(&stick, now, on_motion);
     bt_task(now);
     unsigned led_arg;
-    ik_led_mode lm = led_mode(now, &led_arg);
-    leds_task(now, lm, led_arg);
+    uint64_t led_ms;
+    ik_led_mode lm = led_mode(now, &led_arg, &led_ms);
+    leds_task(led_ms, lm, led_arg);
     bool mounted = tud_mounted();
     if (mounted && !was_mounted)
         owed.kbd = owed.mouse = owed.consumer = owed.system = true;

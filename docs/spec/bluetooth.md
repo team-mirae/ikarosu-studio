@@ -283,9 +283,13 @@ untouched.
 - **Pairing** (Pair `n` until a host connects, the 180 s timeout, or another output control): blue, blinking 4 Hz
   (125 ms on, 125 ms off).
 - **Connected** on slot `n` (each new connection while the output is `n`): blue, steady for 2 s, then dark.
-- Everything else: dark. USB has no pattern.
+- **Output switched** (BT `n` or Output USB pressed, `(decided 2026-12-11, user)`): **white**. BT `n`: LED `n` blinks
+  three times (250 ms on, 250 ms off; 1.5 s). USB: LEDs 1, 2, 3, 4 in turn, 150 ms each, once (0.6 s). Pair shows
+  the pairing pattern instead. The connected pattern follows once the switch pattern is over.
+- Everything else: dark. USB has no pattern apart from the switch.
 - Priority: the presence patterns ([vial.md](vial.md#presence-chord)) and the battery display
-  ([power.md](power.md#battery-display-control-9)) override these; these override ANSI mode's pattern.
+  ([power.md](power.md#battery-display-control-9)) override these; then output switched, pairing, connected;
+  these override ANSI mode's pattern.
 
 ## Passkey entry
 

@@ -604,6 +604,23 @@ static void bt_leds_and_controls(void)
     CHECK(f.leds == 0x04);
     f = ik_led_frame_arg(LED_BT_CONNECTED, 1, 999);
     CHECK(f.leds == 0x01 && f.rgb == LED_B);
+    /* output switched: white; slot 2 blinks 3 times; USB runs 1-2-3-4 */
+    const uint8_t white = LED_R | LED_G | LED_B;
+    f = ik_led_frame_arg(LED_OUT_BT, 2, 0);
+    CHECK(f.leds == 0x02 && f.rgb == white);
+    f = ik_led_frame_arg(LED_OUT_BT, 2, 300);
+    CHECK(f.leds == 0);
+    f = ik_led_frame_arg(LED_OUT_BT, 2, 1100);
+    CHECK(f.leds == 0x02);
+    f = ik_led_frame_arg(LED_OUT_BT, 2, 1500);
+    CHECK(f.leds == 0);
+    const uint8_t run[4] = {0x01, 0x02, 0x04, 0x08};
+    for (unsigned i = 0; i < 4; i++) {
+        f = ik_led_frame_arg(LED_OUT_USB, 0, i * 150u + 10u);
+        CHECK(f.leds == run[i] && f.rgb == white);
+    }
+    f = ik_led_frame_arg(LED_OUT_USB, 0, 600);
+    CHECK(f.leds == 0);
     /* power.md "Battery display" */
     f = ik_led_frame_arg(LED_BATTERY, 3, 0);
     CHECK(f.leds == 0x0F && f.rgb == LED_G);

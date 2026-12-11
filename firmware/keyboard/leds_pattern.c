@@ -42,6 +42,14 @@ ik_led_frame ik_led_frame_arg(ik_led_mode m, unsigned arg, uint64_t ms)
     case LED_BT_CONNECTED:
         f = (ik_led_frame){slot, LED_B};
         break;
+    case LED_OUT_BT:
+        if (ms < OUT_BT_SHOW_MS && ms % 500u < 250u)
+            f = (ik_led_frame){slot, LED_R | LED_G | LED_B};
+        break;
+    case LED_OUT_USB:
+        if (ms < OUT_USB_SHOW_MS)
+            f = (ik_led_frame){(uint8_t)(1u << (ms / OUT_USB_STEP_MS)), LED_R | LED_G | LED_B};
+        break;
     case LED_BATTERY:
         if (arg <= 4)
             f = battery[arg];

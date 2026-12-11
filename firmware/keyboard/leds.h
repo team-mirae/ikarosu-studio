@@ -7,6 +7,9 @@
 
 #define ANSI_LED_STEP_MS 125u
 #define ANSI_LED_CYCLE_MS 1000u /* LED 4, 3, 2, 1 (125 ms each), then 500 ms dark */
+#define OUT_BT_SHOW_MS 1500u    /* 3 x (250 ms on, 250 ms off) */
+#define OUT_USB_STEP_MS 150u
+#define OUT_USB_SHOW_MS 600u    /* LED 1, 2, 3, 4 */
 
 /* What to show, highest priority first in ik_led_mode_pick. */
 typedef enum {
@@ -19,6 +22,8 @@ typedef enum {
     LED_BT_PAIRING,   /* bluetooth.md "Status LEDs": LED arg (slot) blue, 4 Hz */
     LED_BT_CONNECTED, /* LED arg (slot) blue, steady (2 s after a connection) */
     LED_BATTERY,      /* power.md "Battery display": arg = band 0 very low ... 3 full, 4 USB */
+    LED_OUT_BT,       /* output switched to slot arg: LED arg white, 3 blinks (ms counted from the switch) */
+    LED_OUT_USB,      /* output switched to USB: white 1-2-3-4, once (ms counted from the switch) */
 } ik_led_mode;
 
 enum { LED_R = 1, LED_G = 2, LED_B = 4 };
