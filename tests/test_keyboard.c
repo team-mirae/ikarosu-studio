@@ -637,6 +637,13 @@ static void bt_leds_and_controls(void)
     ik_keys_event(&k, P, 2, 0, false);
     ik_keys_event(&k, P, 4, 0, false);
     CHECK_EQ_U(k.control_req, CK_PAIR + 1);
+    /* Fn+Q pairs (ikarosu's key) */
+    k.control_req = 0;
+    ik_keys_event(&k, P, 4, 0, true);
+    ik_keys_event(&k, P, 1, 1, true);
+    ik_keys_event(&k, P, 1, 1, false);
+    ik_keys_event(&k, P, 4, 0, false);
+    CHECK_EQ_U(k.control_req, CK_PAIR + 1);
 }
 
 int main(void)

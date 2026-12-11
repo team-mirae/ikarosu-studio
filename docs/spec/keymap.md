@@ -40,7 +40,8 @@ import a stock keymap:
 Layers 0 and 1 are stock's first settings block (Windows layout) translated, with the thumb buttons set to left
 button / Scroll / right button, both Fn keys on layer 1, and Ctrl on the Fn layer reaching layer 3, as in ikarosu
 `(decided)`. Layer 3 is the **Control layer**: Fn+Ctrl+1–4 select Bluetooth profile 1–4, Fn+Ctrl+0 selects USB,
-Fn+Ctrl+Q pairs the current Bluetooth profile ([controls.md](controls.md)) `(decided)`. Layer 2 is the **Scroll layer**: transparent everywhere; while it
+Fn+Q (layer 1) pairs the current Bluetooth profile, as in ikarosu ([controls.md](controls.md)) `(decided 2026-12-11,
+user: ikarosu's key; was Fn+Ctrl+Q)`. Layer 2 is the **Scroll layer**: transparent everywhere; while it
 is active the pointing stick scrolls instead of moving the pointer ([controls.md](controls.md#scroll-layer))
 `(decided)`. Hex, row by row, columns 0–14.
 
@@ -87,7 +88,7 @@ Ctrl = `MO(3)` (so Ctrl+arrow-style combinations under Fn are not available, as 
 
 ```
 r0  0066 003a 003b 003c 003d 003e 003f 0040 0041 0042 0043 0044 0045 002a 004c
-r1  0039 0001 0001 0001 0001 0001 0001 0001 0046 0047 00ae 0052 0001 0001 0049
+r1  0039 7e28 0001 0001 0001 0001 0001 0001 0046 0047 00ae 0052 0001 0001 0049
 r2  5223 00aa 00a9 00a8 00b0 0001 0055 0054 004a 004b 0050 004f 0001 0001 0058
 r3  0001 0001 0001 0001 0001 0001 0057 0056 004d 004e 0051 0001 00e5 0001 0001
 r4  0001 0035 00e2 00e3 0091 0001 0090 0088 0001 00e6 0000 004c 00e7 00e4 0001
@@ -114,11 +115,12 @@ r6  0001 0001 0001 0001 0001 0001 0001 0001 0001 0001 0001 0001 0001 0001 0001
 r7  0001 0001 0001 0001 0001 0001 0001 00d3 0001 0001 0001 0001 0001 0001 0001
 ```
 
-Layer 3 (Control, Fn+Ctrl held): transparent except 1–4 (`0x7E01`–`0x7E04`), 0 (`0x7E00`) and Q (`0x7E28`):
+Layer 3 (Control, Fn+Ctrl held): transparent except 1–4 (`0x7E01`–`0x7E04`) and 0 (`0x7E00`); Q is transparent, so
+Fn+Ctrl+Q reaches the Fn layer's Pair:
 
 ```
 r0  0001 7e01 7e02 7e03 7e04 0001 0001 0001 0001 0001 7e00 0001 0001 0001 0001
-r1  0001 7e28 0001 0001 0001 0001 0001 0001 0001 0001 0001 0001 0001 0001 0001
+r1  0001 0001 0001 0001 0001 0001 0001 0001 0001 0001 0001 0001 0001 0001 0001
 r2  0001 0001 0001 0001 0001 0001 0001 0001 0001 0001 0001 0001 0001 0001 0001
 r3  0001 0001 0001 0001 0001 0001 0001 0001 0001 0001 0001 0001 0001 0001 0001
 r4  0001 0001 0001 0001 0001 0001 0001 0001 0001 0001 0001 0001 0001 0001 0001
@@ -164,6 +166,8 @@ numbering, translation or factory-keymap question.
   wait during it. Saves only follow Vial edits, so this is not during typing.
 - **Fn layer changed 2026-12-11** (P `0048` → `00AE`, Esc `00A5` → `0066`): on load, a stored profile whose layer-1
   P or Esc still holds the old built-in value gets the new one (only where it still holds it).
+- **Pair moved to Fn+Q 2026-12-11** (layer 1 (1,1) `0001` → `7E28`, layer 3 (1,1) `7E28` → `0001`): on load, a
+  stored profile still holding the old value at either place gets the new one there.
 - **Fn2 bottom row changed 2026-12-11** (layer 2 (4,4) and (4,6), `0001` → the profile's new built-in values):
   on load, a stored profile still holding `0001` there gets them.
 - **Stick tap position (7,7), added 2026-12-11:** it was not in the Vial definition before, so no stored profile can
@@ -179,5 +183,5 @@ numbering, translation or factory-keymap question.
    `0x5FA4` → `0x0000`.
 3. With layer 2 held (middle thumb), A → transparent → `0x0004`; the stick scrolls.
 4. (5,6) on every layer → `0x00D2` (right button); stock's `0x00F6` there is replaced.
-5. Fn+Ctrl+2: layer 1 (2,0) → `0x5223`, layer 3 (0,2) → `0x7E02` (BT 2). Fn+Ctrl+Q → `0x7E28`. Fn+Ctrl+W →
+5. Fn+Ctrl+2: layer 1 (2,0) → `0x5223`, layer 3 (0,2) → `0x7E02` (BT 2). Fn+Q → `0x7E28`; Fn+Ctrl+Q → `0x7E28` too (layer 3 transparent there). Fn+Ctrl+W →
    transparent → layer 1's (1,2) → `0x0001` → layer 0 → W.

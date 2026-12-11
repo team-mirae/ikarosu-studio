@@ -273,6 +273,7 @@ static void stored_defaults_upgrade(void)
     } fn_changes[] = {
         {1, 1, 10, 0x0048}, {1, 0, 0, 0x00a5}, /* Fn+P Pause, Fn+Esc system power */
         {2, 4, 4, 0x0001},  {2, 4, 6, 0x0001}, /* Fn2+英数/かな: transparent before Cmd+[ ] / buttons 4, 5 */
+        {1, 1, 1, 0x0001},  {3, 1, 1, 0x7e28}, /* Pair: Fn+Ctrl+Q before, Fn+Q now (ikarosu) */
     };
     for (unsigned p = 0; p < KB_PROFILES; p++) {
         if (!store.valid[p])

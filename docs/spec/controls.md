@@ -37,11 +37,10 @@ Every control acts on key **press** and does nothing on release or auto-repeat. 
 
 ## Output and Bluetooth (0–9, 40)
 
-Default keys, as on the HHKB Hybrid and ikarosu: Fn+Ctrl+1–4 (BT 1–4), Fn+Ctrl+0 (USB), Fn+Ctrl+Q (Pair)
+Default keys, as on the HHKB Hybrid and ikarosu: Fn+Ctrl+1–4 (BT 1–4), Fn+Ctrl+0 (USB), Fn+Q (Pair; ikarosu's key, decided 2026-12-11, user)
 ([keymap.md](keymap.md)). Explicit only `(decided)`: the output changes on these keys and on nothing else. Unplugging USB does not fall back
 to Bluetooth; plugging it in does not switch to USB. Selecting an output releases every key held on the old one
-first. Pairing, profile storage and the battery display are specified with the Bluetooth link and LEDs; until those
-specs exist these keys do nothing.
+first. Pairing, the link and the battery display: [bluetooth.md](bluetooth.md) and [power.md](power.md).
 
 ## Gesture pads (10–24)
 
