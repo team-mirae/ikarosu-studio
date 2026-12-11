@@ -128,4 +128,4 @@ needs the user's OK and a line in docs/hardware-log.md.
    power-cycle; `AT+FAILTEST=LOCKUP`; updater within 10 s; power-cycle; `AT+FAILTEST=USB`; updater after about
    20 s; power-cycle while holding Esc; updater instead of the console; SW6 ON, power-cycle; updater; SW6 OFF.
    Power-cycle means USB unplugged with no
-   batteries fitted, or the power button.
+   batteries fitted, or the power switch.

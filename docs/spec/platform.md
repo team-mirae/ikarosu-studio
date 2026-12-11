@@ -88,7 +88,7 @@ Requirements, not a recipe:
 
 Deliberate difference from stock. The image MUST NOT enter Sleep, Low-power run, Stop, Standby or Shutdown, MUST
 NOT execute `WFI`/`WFE` as an idle measure, MUST NOT lower clocks on USB suspend, and MUST NOT power itself off.
-On USB suspend it keeps running at full speed (and answers again on resume). The power button is the only off
+On USB suspend it keeps running at full speed (and answers again on resume). The power switch (hardware) is the only off
 switch.
 
 ## Reset causes
