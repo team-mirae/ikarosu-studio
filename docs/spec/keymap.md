@@ -16,8 +16,8 @@ the stock keymap maps onto ours, and where the keymap lives. Vial reads and edit
 - Layer behaviour (momentary layer keys, transparency, which layer a held key's release uses) follows QMK semantics
   and is detailed in the key-processing spec (later). The default keymap uses: `0x0001` transparent, `0x0000` no
   key, basic HID usages, `0x52 2n` momentary layer `n`, `0x0329` (Ctrl+Shift+Esc), `0x0450`/`0x044F` (Alt+←/→),
-  consumer and system codes `0x00A5`–`0x00B0`, mouse codes `0x00D1`–`0x00DC`, and our custom codes `0x7E00`–
-  `0x7E27` ([controls.md](controls.md)).
+  consumer and system codes `0x00A5`–`0x00B0` and mouse codes `0x00D1`–`0x00DC`. Our custom codes `0x7E00`–`0x7E27` ([controls.md](controls.md)) have no
+  default position; Vial places them.
 
 ## Stock numbering → ours
 
@@ -31,7 +31,7 @@ import a stock keymap:
 | `0x00F9`–`0x00FC` (wheel up, down, left, right) | `0x00D9`–`0x00DC` |
 | `0x0100`–`0x1FFF` (key with modifiers) | same value |
 | `0x510n` (momentary layer `n`) | `0x522n` |
-| `0x5F00`–`0x5FBF` (PFU's own codes: Bluetooth, profiles, pads; meanings unknown) | no equivalent (`0x0000`); our layer 2 puts our controls at those positions |
+| `0x5F00`–`0x5FBF` (PFU's own codes: Bluetooth, profiles, pads; meanings unknown) | no equivalent (`0x0000`) |
 | `0x5FC0`–`0x5FE7` (our custom codes, stored by our firmware) | `0x7E00`–`0x7E27` |
 | anything else | `0x0000` |
 
