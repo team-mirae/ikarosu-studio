@@ -72,8 +72,9 @@ def find(vid, pid):
 
 def descriptor(fd):
     size = struct.unpack("i", fcntl.ioctl(fd, HIDIOCGRDESCSIZE, b"\0" * 4))[0]
-    buf = fcntl.ioctl(fd, HIDIOCGRDESC, struct.pack("I", size) + b"\0" * 4096)
-    return buf[4:4 + size]
+    buf = bytearray(struct.pack("I", size) + b"\0" * 4096)  # mutable: no 1 KiB limit on the ioctl buffer
+    fcntl.ioctl(fd, HIDIOCGRDESC, buf, True)
+    return bytes(buf[4:4 + size])
 
 def kind(desc):
     if desc[:3] == b"\x06\x00\xff" or desc[:3] == b"\x06\x60\xff":
