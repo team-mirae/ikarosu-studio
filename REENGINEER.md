@@ -42,6 +42,9 @@ test vectors. Planned files:
 Later specs (keyboard features): matrix scan, keymap and layers, USB HID, Bluetooth link, pointing stick, gesture
 pads, LEDs, power.
 
+2026-12-11: the eight milestone-1 specs are written ([docs/spec/README.md](docs/spec/README.md)). Their test vectors
+marked unverified still need hardware runs.
+
 ## Phase 2: clean-room implementation (implementers only)
 
 - Implementers read only `docs/spec/`, this repository's own code, RM0394, ARM manuals and the TinyUSB/FreeRTOS
@@ -69,4 +72,5 @@ pads, LEDs, power.
 
 ## Open decisions for the user
 
-- None at the moment.
+- USB VID:PID for our images (milestone 1 uses the `1209:0001` test ID).
+- Esc held at reset enters the updater in every image (proposed in [docs/spec/failsafe.md](docs/spec/failsafe.md)).
