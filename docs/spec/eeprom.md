@@ -15,8 +15,8 @@ fresh dump (CAUTION.md).
 - A second device answers at `0x5C` `(JIS)`: the part's Identification Page (device-type code `1011` with the same
   chip-enable bits as `0x54`; see "Identified" below). On such parts a lock command makes
   the identification page read-only for ever. Nothing may ever write to `0x5C`.
-- Write protect on `PB7` `(stock: driven low around page writes)`. The datasheet makes WP active high with an
-  internal pull-down; the board's wiring and `PB7`'s idle level on JIS are `(open)`.
+- Write protect on `PB7` `(stock: driven low around page writes)`. The datasheet makes WP active high; the board
+  pulls it high `(JIS)`, so the part is read-only unless `PB7` is driven low.
 
 ### Identified: Westberry WB24C256 `(likely; JIS marking, public datasheet)`
 
@@ -47,8 +47,8 @@ Rev. 1.6, Westberry Tech., July 2021, section 10 (westberrytech.com). Facts from
 - **Sequential read (5.2.3):** wraps from the last byte of the array to the first.
 - **Reliability (6.5):** 2,000,000 write cycles (page mode, 25 °C), 200 years retention.
 
-Still `(open)`: how `PB7` is wired to WP (directly, through a resistor, with an external pull-up?); with only the
-internal pull-down, our images' analog `PB7` leaves writes enabled.
+On JIS, `PB7` as an input with no pull reads **high** `(JIS, 2026-12-11)`: the board pulls WP high, so the EEPROM
+is write-protected unless the firmware drives `PB7` low, and writes with `PB7` low succeed.
 
 ## Reading
 
