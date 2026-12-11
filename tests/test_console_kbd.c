@@ -30,8 +30,15 @@ int main(void)
     expect1("AT+READ=PB9,PB8,54,1\r", "ERROR: unknown command", NULL);
     expect1("AT+CONTROLS\r",
             "+CONTROLS: pads=1011 stick=5 accel=1 profile=2 ansi=0 natural_scroll=1 natural_pointing=1", "OK");
-    expect1("AT+STICKINFO\r",
-            "+STICKINFO: state=ready id=00 attempts=0 packets=12 dropped=1 errors=0 interval_ms=10 max_m=44", "OK");
+    sim_clear_output();
+    sim_type("AT+STICKINFO\r");
+    CHECK_EQ_U(sim_nlines, 3);
+    if (sim_nlines == 3) {
+        CHECK_STR(sim_lines[0],
+                  "+STICKINFO: state=ready id=00 attempts=0 packets=12 dropped=1 errors=0 interval_ms=10 max_m=44");
+        CHECK_STR(sim_lines[1], "+STICKINFO: edges=0 bytes=0 fail=- fail_byte=- last_byte=fa send_stage=0");
+        CHECK_STR(sim_lines[2], "OK");
+    }
     expect1("AT+STICKRAW=0\r", "ERROR: usage: AT+STICKRAW=<ms>", NULL);
     sim_clear_output();
     sim_type("AT+STICKRAW=5\r");

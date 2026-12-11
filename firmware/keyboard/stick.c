@@ -13,12 +13,13 @@ static void enter(ik_stick *s, ik_stick_state st, uint64_t now)
     s->step = 0;
 }
 
+static int16_t drained_last = -1;
 static void drain(void)
 {
     uint8_t b;
     uint64_t t;
     while (stick_hw_get(&b, &t))
-        ;
+        drained_last = b;
 }
 
 static void power_on(ik_stick *s, uint64_t now)
@@ -36,8 +37,15 @@ static void power_off(void)
     stick_hw_power(false);
 }
 
-static void fail_attempt(ik_stick *s, uint64_t now)
+static void fail_attempt_why(ik_stick *s, uint64_t now, unsigned why, int byte);
+#define fail_attempt(s, now) fail_attempt_why((s), (now), STICK_FAIL_NONE, -1)
+
+static void fail_attempt_why(ik_stick *s, uint64_t now, unsigned why, int byte)
 {
+    if (why != STICK_FAIL_NONE) {
+        s->fail = (uint8_t)why;
+        s->fail_byte = (int16_t)byte;
+    }
     power_off();
     s->total_attempts++;
     if (++s->attempts < STICK_ATTEMPTS)
@@ -53,7 +61,7 @@ static void command(ik_stick *s, uint8_t b, ik_stick_state next, uint64_t now)
     s->cmd = b;
     s->resends = 0;
     if (stick_hw_send(b) != 0) {
-        fail_attempt(s, now);
+        fail_attempt_why(s, now, STICK_FAIL_SEND, -1);
         return;
     }
     enter(s, next, now);
@@ -75,6 +83,7 @@ void ik_stick_init(ik_stick *s)
 {
     memset(s, 0, sizeof *s);
     s->id = -1;
+    s->fail_byte = s->last_byte = -1;
 }
 
 void ik_stick_start(ik_stick *s, uint64_t now)
@@ -168,6 +177,7 @@ static void storm_check(ik_stick *s, uint64_t now)
     s->err_base = e;
     s->err_t = now;
     if (storm) { /* a floating or noisy clock line: off, as absent */
+        s->fail = STICK_FAIL_STORM;
         power_off();
         s->attempts = STICK_ATTEMPTS;
         enter(s, STICK_ABSENT, now);
@@ -203,23 +213,26 @@ void ik_stick_step(ik_stick *s, uint64_t now, ik_stick_motion_fn motion)
     switch (s->state) {
     case STICK_POWERING:
         drain(); /* power-on self-test output is discarded */
+        if (drained_last >= 0)
+            s->last_byte = drained_last;
         if (now - s->t0 >= STICK_POWER_WAIT_MS)
             command(s, 0xFF, STICK_RESET, now);
         return;
     case STICK_RESET:
         while (s->state == STICK_RESET && stick_hw_get(&b, &t)) {
+            s->last_byte = b;
             if (s->step == 0) {
                 if (b == 0xFA)
                     s->step = 1, s->t0 = now;
                 else if (b == 0xFE && resend(s, now))
                     ;
                 else
-                    fail_attempt(s, now);
+                    fail_attempt_why(s, now, STICK_FAIL_BAD_FA, b);
             } else if (s->step == 1) {
                 if (b == 0xAA)
                     s->step = 2, s->t0 = now;
                 else if (b == 0xFC)
-                    fail_attempt(s, now);
+                    fail_attempt_why(s, now, STICK_FAIL_FC, b);
             } else {
                 s->id = b;
                 command(s, 0xF4, STICK_ENABLE, now);
@@ -230,7 +243,7 @@ void ik_stick_step(ik_stick *s, uint64_t now, ik_stick_motion_fn motion)
         if (s->step == 2 && now - s->t0 > STICK_REPLY_MS) /* no ID byte: any ID is accepted */
             command(s, 0xF4, STICK_ENABLE, now);
         else if (now - s->t0 > (s->step == 1 ? STICK_SELFTEST_MS : STICK_REPLY_MS))
-            fail_attempt(s, now);
+            fail_attempt_why(s, now, s->step == 1 ? STICK_FAIL_NO_AA : STICK_FAIL_NO_FA, -1);
         return;
     case STICK_ENABLE:
     case STICK_REENABLE: {
@@ -244,13 +257,14 @@ void ik_stick_step(ik_stick *s, uint64_t now, ik_stick_motion_fn motion)
             if (b == 0xFE && resend(s, now))
                 continue;
             bad = true; /* FC or anything else */
+            s->fail_byte = b;
             break;
         }
         if (bad || now - s->t0 > STICK_REPLY_MS) {
             if (s->state == STICK_REENABLE)
                 ik_stick_reinit(s, now); /* self-reset recovery failed: full re-initialization */
             else
-                fail_attempt(s, now);
+                fail_attempt_why(s, now, STICK_FAIL_ENABLE, s->fail_byte);
         }
         return;
     }
@@ -294,4 +308,10 @@ const char *ik_stick_state_name(ik_stick_state st)
     case STICK_ABSENT: return "absent";
     default: return "starting";
     }
+}
+
+const char *ik_stick_fail_name(unsigned f)
+{
+    static const char *const n[] = {"-", "send", "no_fa", "bad_fa", "no_aa", "fc", "enable", "storm"};
+    return f < sizeof n / sizeof n[0] ? n[f] : "?";
 }

@@ -109,7 +109,7 @@ void port_gpio(port_gpio_t *g)
 void port_stick_info(port_stick_t *s)
 {
     *s = (port_stick_t){.state = "ready", .id = 0, .attempts = 0, .packets = 12, .dropped = 1, .errors = 0,
-                        .interval_ms = 10, .max_m = 44};
+                        .interval_ms = 10, .max_m = 44, .fail = "-", .fail_byte = -1, .last_byte = 0xFA};
 }
 static int sim_raw_left;
 void port_stick_raw(int on) { sim_raw_left = on ? 2 : 0; }

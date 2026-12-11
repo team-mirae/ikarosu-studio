@@ -40,7 +40,8 @@ static volatile uint8_t q_byte[RXQ];
 static volatile uint32_t q_ms[RXQ]; /* low 32 bits of the arrival time in ms */
 static volatile unsigned q_head, q_tail;
 static volatile bool q_over;
-static volatile uint32_t frame_errors;
+static volatile uint32_t frame_errors, edges, bytes;
+static unsigned send_fail;
 static volatile unsigned bitn;
 static volatile uint16_t shift;
 static volatile uint32_t last_edge;
@@ -61,6 +62,7 @@ void EXTI9_5_IRQHandler(void)
     uint32_t idr = GPIO_IDR(PERIPH_GPIOB); /* sample data first */
     EXTI_PR1 = 1u << PIN_CLK;
     uint32_t now = DWT_CYCCNT;
+    edges++;
     unsigned bit = (idr >> PIN_DATA) & 1u;
     if (bitn && now - last_edge > US(250)) /* a gap ends the partial frame */
         frame_error();
@@ -94,6 +96,7 @@ void EXTI9_5_IRQHandler(void)
         q_head = q_tail; /* empty the queue (stick.md "Receive queue") */
         return;
     }
+    bytes++;
     q_byte[q_head] = (uint8_t)shift;
     q_ms[q_head] = (uint32_t)platform_now_ms();
     q_head = next;
@@ -161,6 +164,9 @@ bool stick_hw_get(uint8_t *b, uint64_t *t_ms)
 }
 
 uint32_t stick_hw_frame_errors(void) { return frame_errors; }
+uint32_t stick_hw_edges(void) { return edges; }
+uint32_t stick_hw_bytes(void) { return bytes; }
+unsigned stick_hw_send_fail(void) { return send_fail; }
 
 bool stick_hw_overflowed(void)
 {
@@ -194,21 +200,27 @@ int stick_hw_send(uint8_t b)
     data(0); /* request to send: the start bit */
     clk(1);
     bool ok = wait_line(clk_in, 0, US(15000)); /* the device starts clocking within 15 ms */
+    unsigned stage = ok ? 0u : 1u;
     if (ok) {
         uint32_t pm = irq_save(); /* the rest of the frame is at most ~2 ms */
         for (unsigned i = 0; ok && i < 9; i++) {
             data(i < 8 ? (b >> i) & 1u : parity);
             ok = wait_line(clk_in, 1, US(250)) && wait_line(clk_in, 0, US(250));
         }
+        if (!ok)
+            stage = 2;
         if (ok) {
             data(1); /* stop bit */
             ok = wait_line(data_in, 0, US(250)) && wait_line(clk_in, 0, US(250)); /* ack */
             ok = ok && wait_line(clk_in, 1, US(250)) && wait_line(data_in, 1, US(250));
+            if (!ok)
+                stage = 3;
         }
         irq_restore(pm);
     }
     clk(1);
     data(1);
+    send_fail = stage;
     stick_hw_rx(true);
     return ok ? 0 : -1;
 }

@@ -59,6 +59,9 @@ bool stick_hw_get(uint8_t *b, uint64_t *t)
     return true;
 }
 uint32_t stick_hw_frame_errors(void) { return errors; }
+uint32_t stick_hw_edges(void) { return 0; }
+uint32_t stick_hw_bytes(void) { return 0; }
+unsigned stick_hw_send_fail(void) { return 0; }
 bool stick_hw_overflowed(void) { return false; }
 
 /* ---- motion capture ---- */
@@ -152,6 +155,7 @@ int main(void)
     unsigned p0 = power_ons, a0 = S.total_attempts;
     run_until(now + 3 * (500 + 1200) + 100);
     CHECK(S.state == STICK_ABSENT && S.total_attempts == a0 + 3 && power_ons == p0 + 3 && !powered);
+    CHECK(S.fail == STICK_FAIL_SEND);
     CHECK(min_off_gap >= 500);
     run_until(now + 10000 + 1300);
     CHECK(power_ons == p0 + 4 && S.state == STICK_ABSENT);
@@ -159,13 +163,14 @@ int main(void)
     present = true;
     run_until(now + 10000 + 1200 + 600);
     CHECK(S.state == STICK_READY);
-    /* no AA after FA: the attempt fails after 1 s */
+    /* no reply to FF: the attempt fails */
     answer_ff = false;
     ik_stick_reinit(&S, now);
     run_until(now + 500 + 1200 + 2);
     CHECK(S.state == STICK_RESET);
     run_until(now + 1100);
     CHECK(S.state == STICK_COOLDOWN || S.state == STICK_POWERING);
+    CHECK(S.fail == STICK_FAIL_NO_FA); /* the simulated stick answers FF with nothing */
     answer_ff = true;
     /* interrupt storm: off, absent */
     run_until(now + 3000);

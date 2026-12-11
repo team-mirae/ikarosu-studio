@@ -684,6 +684,12 @@ void port_stick_info(port_stick_t *o)
     o->interval_ms = ik_stick_interval_ms(&stick);
     o->max_m = stick.max_m;
     stick.max_m = 0;
+    o->edges = stick_hw_edges();
+    o->bytes = stick_hw_bytes();
+    o->send_fail = stick_hw_send_fail();
+    o->fail = ik_stick_fail_name(stick.fail);
+    o->fail_byte = stick.fail_byte;
+    o->last_byte = stick.last_byte;
 }
 
 static struct {

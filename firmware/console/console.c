@@ -523,6 +523,26 @@ static void cmd_stickinfo(const cmd_t *c, unsigned argc, char **argv)
     lb_str(&l, " max_m=");
     lb_dec(&l, s.max_m);
     put(&l, OUT_TIMEOUT_MS);
+    lb_reset(&l);
+    lb_str(&l, "+STICKINFO: edges=");
+    lb_dec(&l, s.edges);
+    lb_str(&l, " bytes=");
+    lb_dec(&l, s.bytes);
+    lb_str(&l, " fail=");
+    lb_str(&l, s.fail);
+    lb_str(&l, " fail_byte=");
+    if (s.fail_byte < 0)
+        lb_char(&l, '-');
+    else
+        lb_hex(&l, (uint32_t)s.fail_byte, 2);
+    lb_str(&l, " last_byte=");
+    if (s.last_byte < 0)
+        lb_char(&l, '-');
+    else
+        lb_hex(&l, (uint32_t)s.last_byte, 2);
+    lb_str(&l, " send_stage=");
+    lb_dec(&l, s.send_fail);
+    put(&l, OUT_TIMEOUT_MS);
     ok();
 }
 

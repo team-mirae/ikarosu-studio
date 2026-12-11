@@ -16,6 +16,11 @@ void stick_hw_rx(bool on);            /* edge interrupt on/off; on also clears t
 int stick_hw_send(uint8_t b);         /* one host-to-device frame, bounded (~17 ms); 0 = sent and acknowledged */
 bool stick_hw_get(uint8_t *b, uint64_t *t_ms); /* next received byte and its arrival time */
 uint32_t stick_hw_frame_errors(void); /* running count of receive frame errors */
+/* Diagnostics: falling edges seen by the interrupt, valid bytes received, and the stage at which the last send
+ * failed (0 none, 1 no first clock, 2 a data-bit edge late, 3 no ack). */
+uint32_t stick_hw_edges(void);
+uint32_t stick_hw_bytes(void);
+unsigned stick_hw_send_fail(void);
 bool stick_hw_overflowed(void);       /* the receive queue overflowed since the last call */
 
 typedef enum {
@@ -49,6 +54,9 @@ typedef struct {
 
     /* statistics (AT+STICKINFO) */
     uint32_t packets, dropped, total_attempts;
+    uint8_t fail;      /* why the last attempt failed: STICK_FAIL_* */
+    int16_t fail_byte; /* the unexpected byte, if any; -1 none */
+    int16_t last_byte; /* last byte received during start-up; -1 none */
     uint32_t max_m;
     uint64_t last_pkt_t;
     uint16_t intervals[16];
@@ -75,6 +83,10 @@ bool ik_stick_decode(const uint8_t p[3], int32_t *dx, int32_t *dy);
 
 /* Raw packet hook for AT+STICKRAW: called with each accepted packet's (dx, dy) in the stick's frame. */
 extern void (*ik_stick_raw_hook)(int32_t dx, int32_t dy);
+
+enum { STICK_FAIL_NONE, STICK_FAIL_SEND, STICK_FAIL_NO_FA, STICK_FAIL_BAD_FA, STICK_FAIL_NO_AA, STICK_FAIL_FC,
+       STICK_FAIL_ENABLE, STICK_FAIL_STORM };
+const char *ik_stick_fail_name(unsigned f);
 
 #define STICK_POWER_WAIT_MS 1200u
 #define STICK_REPLY_MS 25u

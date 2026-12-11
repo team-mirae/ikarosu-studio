@@ -47,6 +47,9 @@ typedef struct {
     const char *state;
     int id; /* -1 unknown */
     unsigned attempts, packets, dropped, errors, interval_ms, max_m;
+    unsigned edges, bytes, send_fail; /* diagnostics */
+    const char *fail;
+    int fail_byte, last_byte; /* -1 none */
 } port_stick_t;
 void port_stick_info(port_stick_t *s); /* reading clears max_m */
 void port_stick_raw(int on);           /* start or stop capturing raw packets */
