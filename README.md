@@ -1,9 +1,9 @@
 <p align="center"><img src="docs/logo/ikarosu-studio-icon.svg" width="150" alt="ikarosu-studio"></p>
 
-# ikarosu-studio
+# イカロスStudio
 
-Custom firmware for the **HHKB Studio** (JIS layout, `PD-ID120`), the sibling of
-[ikarosu](https://github.com/team-mirae/ikarosu) for the HHKB Professional HYBRID.
+**ikarosu-studio** is a custom firmware for the **HHKB Studio** (JIS layout, `PD-ID120`),
+the sibling of [ikarosu](https://github.com/team-mirae/ikarosu) for the HHKB Professional HYBRID.
 
 **Status:** research. Nothing here is a keyboard firmware yet. The reference test firmware
 ([hhkb-studio-re](https://github.com/Larandar/hhkb-studio-re)'s prober, with our patches) installs and uninstalls
@@ -30,4 +30,4 @@ Read [CAUTION.md](CAUTION.md) before installing anything.
 ## Logo
 
 [docs/logo/](docs/logo/): the ikarosu melting keycap with the Studio's pointing stick set into its top (light, dark
-and adaptive SVGs; PNGs from 16 to 1024 px).
+and adaptive SVGs; PNGs from 16 to 1024 px) and the social preview image.
