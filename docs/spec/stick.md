@@ -302,7 +302,7 @@ full push. Stock gives one wheel step per 50 output counts, about 24 steps/s at 
   stick's buttons are ignored, and the buttons come only from the keys under the space bar `(stock)`.
 - **Ours: the left bit is a key** `(decided 2026-12-11, user)`: the tap presses and releases the virtual matrix
   position (7,7) ([matrix.md](matrix.md#virtual-positions)), so it is mappable like any key (Vial). Defaults
-  ([keymap.md](keymap.md)): mouse button 1; with Fn2 held, mouse button 3 (middle). The bit is read from every
+  ([keymap.md](keymap.md)): nothing; with Fn2 held, mouse button 3 (middle) `(decided 2026-12-11, user)`. The bit is read from every
   complete packet (motion or not, filtered or not); a held tap is released when the stick is powered off or
   re-initialized. The right and middle bits are ignored. Whether this stick sends taps with no configuration is
   `(likely)`: stock never configures it and reads the same bit for its tap setting.

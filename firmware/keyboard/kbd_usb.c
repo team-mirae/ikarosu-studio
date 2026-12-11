@@ -250,7 +250,7 @@ static ik_pointer_cfg pointer_cfg(void)
     return c;
 }
 
-/* The stick's tap is the virtual key (7,7) (stick.md, matrix.md): mappable, mouse button 1 by default, middle with
+/* The stick's tap is the virtual key (7,7) (stick.md, matrix.md): mappable; by default nothing, middle button with
  * Fn2. */
 static void on_tap(bool down) { ik_keys_event(&keys, profiles, 7, 7, down); }
 
