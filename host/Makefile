@@ -4,7 +4,7 @@ CFLAGS  ?= -O2 -g -Wall -Wextra -Werror -std=c11 -D_DEFAULT_SOURCE -D_DARWIN_C_S
 B       := build
 COMMON  := image.c elf.c container.c firmup.c util.c ../common/crc32.c
 
-all: $(B)/ikpack $(B)/ikflash
+all: $(B)/ikpack $(B)/ikflash $(if $(filter Darwin,$(shell uname -s)),$(B)/ikvial)
 
 ifeq ($(shell uname -s),Darwin)
 USB_BACKEND := usb_macos.c
@@ -22,6 +22,9 @@ $(B)/ikpack: ikpack.c $(COMMON) | $(B)
 
 $(B)/ikflash: ikflash.c $(USB_BACKEND) $(COMMON) | $(B)
 	$(CC) $(CFLAGS) -o $@ $^ $(USB_LIBS)
+
+$(B)/ikvial: ikvial.c | $(B)
+	$(CC) $(CFLAGS) -o $@ $^ -framework IOKit -framework CoreFoundation
 
 clean:
 	rm -rf $(B)
