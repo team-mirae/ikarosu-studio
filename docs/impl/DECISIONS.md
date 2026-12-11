@@ -343,6 +343,16 @@ decision). Randomness comes from the L433's RNG, read with a bounded wait; a clo
 RAM (data + bss) against 64 KiB less the 16 reserved bytes and an 8 KiB stack reserve. Over budget fails the build.
 At this round: flash 26,590 B (16 %), RAM 7,996 B (13 %).
 
+## Row 2 (PB13)
+
+**D-PA13: hold PA13 low from start-up, as stock does.** On this board PB13 (row 2) reads low at idle unless PA13
+(SWDIO, otherwise unused under RDP 1) is driven low; with PB13 low, a closed row-2 switch pulled its column low in
+every row's slot. The spec side's reading of stock (matrix.md "Row 2", pins.md "What stock sets up before the first
+scan") listed the start-up differences; the first candidate, PA13 push-pull low before the first scan, freed PB13 on
+the first try (hardware log). The keyboard firmware sets it in `board_startup()` with a 1 ms settle before the
+matrix starts. What PA13 controls on the board is still `(open)`; the diagnostic image does not drive it (it has no
+matrix scan).
+
 ## Verification status
 
 | Check | Result |
@@ -358,7 +368,7 @@ At this round: flash 26,590 B (16 %), RAM 7,996 B (13 %).
 | Diagnostic image on the keyboard | installed 2026-12-11; console vectors match (docs/hardware-log.md) |
 | Keyboard firmware, host: debounce, keymap (all 480 entries against keymap.md), layers, HID reports, console | pass (`test_keyboard`, `test_console_kbd`) |
 | Keyboard firmware in QEMU: start-up and exit | pass |
-| Keyboard firmware on the keyboard | typing build installed and checked by the user (docs/hardware-log.md) |
+| Keyboard firmware on the keyboard | installed; every key, profiles and ANSI mode checked; row-2 spill fixed by D-PA13 (docs/hardware-log.md) |
 | Profiles, ANSI mode, report order, controls (host) | pass (`test_keyboard`, 618 checks; `test_console_kbd`) |
 | Crypto (FIPS 180-4, RFC 4231, RFC 8439 vectors) and tide against an independent Python harness | pass (`test_crypto`, `tide_harness`, 99 checks) |
 

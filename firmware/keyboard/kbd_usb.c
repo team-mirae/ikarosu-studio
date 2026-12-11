@@ -287,8 +287,9 @@ bool tide_port_refused(void) { return keys.ansi; }
 /* ------------------------------------------------------------------------------------------------ task */
 
 /* Stock's start-up pin setup that frees row 2 (PB13) before the first scan (pins.md "What stock sets up before the
- * first scan", matrix.md "Row 2 (PB13) held low"). Candidates are tried one per build; IK_STOCK_PA13 is the first:
- * PA13 push-pull low from start-up on, as stock holds it. */
+ * first scan", matrix.md "Row 2 (PB13) held low"): PA13 push-pull low from start-up on, as stock holds it. Without
+ * it PB13 reads low at idle and every row-2 key brings its whole column; with it PB13 idles high and the home row
+ * types cleanly (hardware log 2026-12-11, DECISIONS.md D-PA13). */
 #ifndef IK_STOCK_PA13
 #define IK_STOCK_PA13 1
 #endif
