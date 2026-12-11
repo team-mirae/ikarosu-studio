@@ -68,6 +68,64 @@ pad action. The pad driver alone sets them.
 - Only one row is driven at a time. Diodes on every switch `(stock: the scan relies on them)` mean any number of
   keys can be held without ghosting: full n-key rollover.
 
+### How stock does it `(stock)`
+
+Read from the JIS B2.09 image; the US B0.09 image does the same.
+
+- **Before the matrix starts**, stock's board defaults leave the six `PB` row pins analog. Its matrix start-up then
+  makes every row (including the declared row 7) and every column an input with internal pull-up, before the
+  first scan. Stock's board start-up (below and in [pins.md](pins.md#what-stock-sets-up-before-the-first-scan))
+  runs before the matrix start-up.
+- **Outside its scan slot a row is an input with internal pull-up**: never an output, never push-pull, never
+  open-drain high. This is the same idle state as ours; rows and columns are idled identically.
+- **In its slot** the row becomes an open-drain output (no internal pull, lowest speed) and its output latch is
+  cleared, so it goes low. Stock waits only a few dozen CPU cycles (well under 1 µs) before reading the columns,
+  then returns the row to input with pull-up, then gives up the CPU for one OS tick (about 100 µs nominal) before
+  the next row, whether or not a key is down. Our 50 µs settle is deliberately longer `(decided)`.
+- **Columns** stay inputs with pull-up all the time; stock never drives a column.
+- **Only one row is special-cased anywhere in stock: row 2 (`PB13`).** Just before stock powers the MCU down to
+  standby or shutdown, it switches `PB13` alone to input with internal **pull-down**; for the power-down state
+  itself it gives rows 0–3 (`PB15`–`PB12`, `PB13` included) pull-ups and rows 4–5 (`PB11`, `PB10`) pull-downs in
+  the power controller. Stock otherwise never reads, drives or reconfigures `PB13` except as row 2. Why it treats
+  `PB13` differently is `(open)`; it fits a line that has something else on it (next section).
+
+## Row 2 (`PB13`) held low
+
+Observed: `PB13` reads 0 between scans while it is an input with internal pull-up and nothing is pressed; every
+other row reads 1 `(JIS, hardware log 2026-12-11)`. The reference project's pin survey on the US board, run under
+its prober image, read `PB13` **0 under both pull-up and pull-down**, the only row to do so; the other rows
+followed the pull `(US)`. So it is the board design, not our unit.
+
+Effect on a `COL2ROW` scan: a closed row-2 switch ties its column, through the diode, to the low row line, so the
+column reads closed during **every** row's slot. Each home-row key brings its whole column (hardware log). Keys in
+other rows are unaffected.
+
+What this says about the line:
+
+- Whatever holds `PB13` low beats the ~40 kΩ internal pull-up to below the input low threshold (≈ 0.3 × VDD):
+  either a resistance to ground of roughly 15 kΩ or less, or a chip output (or the protection diodes of an
+  unpowered chip) holding it `(likely: arithmetic)`. Reading 0 under pull-down too cannot tell these apart.
+- **Stock scans `PB13` exactly as we do** (above), yet the user's typing check after the stock reinstall passed
+  (hardware log); with this fault every home-row key would type a whole column, hard to miss. So under stock
+  `PB13` idles high, and what holds it low is something **stock switches off at
+  start-up, before its first scan**, that our images do not do `(likely: inference from the two facts)`. The
+  start-up differences are listed in [pins.md](pins.md#what-stock-sets-up-before-the-first-scan); which one frees
+  `PB13` is `(open)`.
+- Neither the stock firmware nor the reference project names anything else on `PB13`: no pull-down resistor, no
+  nRF52 pin, no alternate function in use. What is physically on the line is `(open)`; only a meter or a pin
+  test can settle it.
+
+Rules meanwhile:
+
+- Keep the idle state above (input with pull-up). **Never drive `PB13` high** to fight the holder: if a chip output
+  holds it, push-pull high would short two outputs.
+- Changing any other pin to free `PB13` is a hardware experiment: one candidate per build, the user's OK first
+  ([pins.md](pins.md#test-vectors), vector 4).
+- If no stock start-up step frees `PB13`, a decoding workaround is possible but needs the user's decision
+  `(proposed, not decided)`: add an eighth slot per pass with **no** row driven; a column low in that slot can only
+  be held by row 2, so it gives row 2's keys directly, and those columns are ignored in the other rows' slots. Cost:
+  a key in another row of the same column as a held row-2 key is not seen while the row-2 key is down.
+
 ## Debounce `(decided)`
 
 Per position: a change is accepted when the position has read the new state on every scan for 5 ms in a row
@@ -90,3 +148,6 @@ nothing. The DIP switches use the same rule.
 3. **Hardware, unverified, needs the user's OK** (reference prober `AT+MATRIX`, or our console once it has a matrix
    watch): press every key, the three thumb buttons, and flip each DIP switch; each reports the position in the
    table above. Decide (0,13) versus (0,14) for BS, and confirm ¥ and Enter.
+4. **Hardware, row 2 `(JIS)`:** the whole inference above rests on stock typing the home row cleanly; if in
+   doubt, confirm it on stock first (a stock reinstall, the user's OK). Then: idle, nothing pressed, `AT+GPIO` shows bit 13 of GPIOB `idr` set once `PB13` is
+   freed (today it reads clear). Then A alone reports (2,1) only, and J alone (2,7) only.

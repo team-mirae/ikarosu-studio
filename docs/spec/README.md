@@ -53,14 +53,14 @@ console with chip info, flash dump, I²C scan and EEPROM read. No keyboard funct
 | [console.md](console.md) | USB CDC serial console: transport, line discipline, command set, reply formats | written 2026-12-11 |
 | [i2c.md](i2c.md) | the PB9/PB8 bus: open-drain master, clock stretching, recovery, lease, scan, reads | written 2026-12-11 |
 | [eeprom.md](eeprom.md) | the 32 KiB EEPROM at `0x54`: addressing, ID page at `0x5C`, write protect, decoded layout | written 2026-12-11 |
-| [pins.md](pins.md) | every known pin, its role, confidence, and what milestone 1 may do with it | written 2026-12-11 |
+| [pins.md](pins.md) | every known pin, its role, confidence, and what milestone 1 may do with it; stock start-up pin order, `PB6` and the nRF52 | written 2026-12-11; `PB6`, start-up order and `PB13` candidates added 2026-12-11 |
 | [firmup.md](firmup.md) | host side: finding the keyboard, entering the updater, the `F7`/`F6` protocol, the container | written 2026-12-11 |
 
 ## Keyboard features
 
 | Spec | Covers | Status |
 |---|---|---|
-| [matrix.md](matrix.md) | matrix positions of every key, DIP switches, virtual pad positions, scanning, debounce | written 2026-12-11 |
+| [matrix.md](matrix.md) | matrix positions of every key, DIP switches, virtual pad positions, scanning (and how stock scans), debounce, the row-2 (`PB13`) fault | written 2026-12-11; stock scan and row 2 added 2026-12-11 |
 | [keymap.md](keymap.md) | 4 layers × 8 × 15, Vial numbering, default keymap, stock translation, storage (open) | written 2026-12-11 |
 | [controls.md](controls.md) | custom keycodes: output, Bluetooth, pads on/off, stick sensitivity (10 levels), pointer acceleration | written 2026-12-11 |
 | [vial.md](vial.md), [vial.json](vial.json) | Vial definition and protocol for the keyboard firmware | written 2026-12-11 |

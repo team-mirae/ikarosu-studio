@@ -85,4 +85,9 @@ marked unverified still need hardware runs.
 
 ## Open decisions for the user
 
+- Row 2 (`PB13`) reads low on the board, so every home-row key brings its column. Stock frees the line at
+  start-up; which pin does it is open. Proposed: one test build per candidate, in the order of
+  [docs/spec/pins.md](docs/spec/pins.md#what-stock-sets-up-before-the-first-scan) (`PA13` low first), each with the
+  user's OK. If none frees it: accept the decoding workaround in
+  [docs/spec/matrix.md](docs/spec/matrix.md#row-2-pb13-held-low) (an extra scan slot with no row driven)?
 - Esc held at reset enters the updater in every image (proposed in [docs/spec/failsafe.md](docs/spec/failsafe.md)).

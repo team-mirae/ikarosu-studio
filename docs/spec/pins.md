@@ -32,7 +32,7 @@ tables `(likely, per the dmk notes)`. Only the I²C bus and USB are confirmed on
 | `PA4`–`PA7` | status LED select, LED 1–4 left to right, active low | open-drain only, never push-pull | `(stock; US observed)` | untouched |
 | `PA8`, `PA9`, `PA10` | status LED colour R, G, B, active low (stock: `TIM1` CH1–3 PWM, AF1) | open-drain only, never push-pull | `(stock; US observed)` | untouched |
 | `PA11`, `PA12` | USB D−, D+ | USB | `(JIS)` | USB |
-| `PA13` | SWDIO; stock drives it low at boot, role unknown | — | `(stock)` role `(open)` | untouched (never reconfigure) |
+| `PA13` | SWDIO; stock drives it push-pull low from early start-up on, role unknown; first candidate for what frees `PB13` ([below](#what-stock-sets-up-before-the-first-scan)) | — | `(stock)` role `(open)` | untouched (never reconfigure) |
 | `PA14` | SWCLK; also the LED supply gate, high = LEDs powered | push-pull when used as the gate | `(stock; US observed)` | untouched (LEDs stay dark) |
 | `PA15` | matrix row 6 | open-drain low when scanned | `(stock)` | untouched |
 | `PB0` | Side Right pad (`0x0B`) interrupt, active low, released by any transfer to that pad | input, no pull (pad drives open-drain; external pull-up) | `(US observed)` | untouched |
@@ -41,11 +41,11 @@ tables `(likely, per the dmk notes)`. Only the I²C bus and USB are confirmed on
 | `PB3` | Front Left pad (`0x09`) interrupt | as `PB0` | `(US observed)` | untouched |
 | `PB4` | pointing-stick PS/2 data | open-drain | `(stock)` | untouched |
 | `PB5` | pointing-stick PS/2 clock (stock: falling-edge interrupt) | open-drain | `(stock)` | untouched |
-| `PB6` | control line to the nRF52 (stock: low early in boot, released at the end of its init) | open-drain | `(stock)` role `(likely)` | untouched |
+| `PB6` | control line to the nRF52: low during stock's start-up and during factory test, released otherwise ([below](#pb6-and-the-nrf52)) | open-drain, no internal pull; never read | `(stock)` role `(open)` | untouched |
 | `PB7` | EEPROM write protect (stock drives it low around writes) | output | `(stock)` polarity `(open)` | untouched |
 | `PB8` | I²C SCL | open-drain, external pull-up | `(JIS)` | bus commands only ([i2c.md](i2c.md)) |
 | `PB9` | I²C SDA | open-drain, external pull-up | `(JIS)` | bus commands only |
-| `PB10`–`PB15` | matrix rows 5, 4, 3, 2, 1, 0 (`PB15` = row 0) | open-drain low when scanned | `(stock)` | `PB15` only, in the Esc check |
+| `PB10`–`PB15` | matrix rows 5, 4, 3, 2, 1, 0 (`PB15` = row 0); `PB13` (row 2) is held low by something on the board ([matrix.md](matrix.md#row-2-pb13-held-low)) | open-drain low when scanned, input with pull-up otherwise | `(stock)`; `PB13` low `(JIS, US)` | `PB15` only, in the Esc check |
 | `PC0`–`PC4`, `PC6`–`PC15` | matrix columns (order below) | input with pull-up when scanned | `(stock)` | `PC15` only, in the Esc check |
 | `PC5` | USB VBUS sense (stock also uses it as a standby wake pin) | input | `(stock)` | untouched |
 | `PD2` | battery divider enable, active low | open-drain | `(stock)` | untouched |
@@ -73,6 +73,75 @@ low, reading columns under internal pull-ups, low = closed `(stock)`.
   switch 5 on)`. Positions (6, 11) and (6, 12) carry gesture-pad actions in the keymap.
 - Esc is at (0, 0): row `PB15`, column `PC15` `(JIS: EEPROM keymap)`.
 
+## What stock sets up before the first scan
+
+`(stock)`, JIS B2.09 (the US B0.09 image matches). Stock's board start-up runs before its matrix start-up, in this
+order:
+
+1. `PA1` open-drain, released (pointing stick unpowered).
+2. `PB6` open-drain, then low ([below](#pb6-and-the-nrf52)).
+3. `PA14` push-pull high (LED supply on); it stays high while stock runs.
+4. CPU clock setting.
+5. `PA2`, `PA3` to `USART2` (alternate function 7); once the UART runs, `PA2` (TX to the nRF52) idles high.
+6. `PA13` push-pull low; it stays low while stock runs.
+7. `PD2` open-drain, released.
+8. `PC5` input, no pull.
+9. Starts its nRF52 link receiver and other tasks; with no VBUS on `PC5` (battery), measures the battery first
+   (about 10 ms wait plus ten ADC samples) and may power down if it is too low.
+10. `PB6` released.
+
+Then the matrix start-up (all rows and columns to input with pull-up) and, later in start-up, the pointing stick
+powered (`PA1` low). Before all this, stock's board defaults hold `PB3` push-pull low and `PB0` under pull-up for
+about 2 s (gesture-pad lines; then inputs, no pull).
+
+Stock types cleanly with `PB13` scanned exactly as we scan it, so one of these steps (or a combination) frees
+`PB13` `(likely)`. Where stock and our images differ at the first scan:
+
+| Pin | Stock | Our images today | Why it is a candidate |
+|---|---|---|---|
+| `PA13` | push-pull low | SWDIO, internal pull-up: high | Only stock output with no known role; set before the first scan and never changed; stock's power-down code handles it right next to the one `PB13` special case ([matrix.md](matrix.md#how-stock-does-it-stock)) |
+| `PA2` | `USART2` TX, idle high | analog, no pull (US survey: no external pull) | nRF52 UART input floats under our images; an nRF52 pin on `PB13` would be on the other side of this link |
+| `PB6` | low pulse, then released | analog (high-impedance), no pulse | the nRF52 may wait for this pulse |
+| `PA14` | push-pull high | SWCLK pull-down: low; high only while the ANSI LED pattern runs | LED supply; an unpowered LED or driver stage could clamp a line |
+| `PA1` | low (stick powered) | released, external pull-up: stick unpowered | an unpowered stick module could clamp a line through its protection diodes |
+| `PD2` | released | analog | battery divider; unlikely |
+
+Suggested test order (each a separate build with the user's OK; [vector 4](#test-vectors)): `PA13` low; then
+`PA2` idle high with `PB6` given stock's pulse; then `PA14` high; then `PA1` low. Stop at the first that frees
+`PB13`. A cheaper first look needing no new pin rule: read `AT+GPIO` while the ANSI LED pattern runs (`PA14`
+high).
+
+## `PB6` and the nRF52
+
+`(stock)` unless tagged. Stock uses `PB6` only as an output, never reads it, and never enables an internal pull
+on it.
+
+- **Before start-up:** stock's board defaults put `1` in `PB6`'s output latch and leave the pin analog
+  (high-impedance).
+- **Start-up, step 2 above:** `PB6` becomes an open-drain output (lowest speed, no pull). With the latch at `1`
+  this is still released; the latch is then cleared, so `PB6` goes **low**. This happens early: after the `PA1`
+  setup, before the LED supply, the clock change, the UART pins, USB and the matrix.
+- **Release, step 10:** the latch is set again; open-drain, so the STM32 lets go and the line goes to whatever the
+  nRF52 side or the board holds it at. The STM32 never drives `PB6` high. The US survey saw `PB6` follow the
+  STM32's own pull both ways, so there is no strong pull on the board side, at least while the prober ran `(US)`.
+- **Pulse length:** stock waits for nothing in between; on USB power the low lasts only as long as steps 3–9
+  take, well under a millisecond `(likely, not timed)`. On battery it includes the battery measurement, about
+  10 ms or more `(likely)`.
+- **While running:** released. Sleep, USB suspend, power-down and the reboot into the updater (`0B 02`) do not
+  touch it.
+- **Factory test (DUT) commands** from the host on the vendor interface (usage page `0xFF60`), report bytes
+  `03 11 08 06 xx` (also accepted from the nRF52 link's raw-report frames):
+  - `xx = 00`, "Enter DUT": `PB6` driven low, then a command frame to the nRF52 over `USART2`.
+  - `xx = 02`, "Exit DUT": a command frame to the nRF52, then `PB6` released for 1000 ms nominal, then driven low
+    again, and it stays low until the next reset.
+  - `xx = 01`: a command frame only; `PB6` untouched.
+- **Role `(open)`:** an STM32 → nRF52 signal that is low during start-up and factory test. It cannot be the
+  nRF52's reset in the plain sense, because stock talks to the nRF52 over the UART while holding it low ("Enter
+  DUT"). Wake, mode-select or "STM32 ready" all fit.
+- **Our images:** leave `PB6` in its reset state (analog, high-impedance), which equals stock's released state
+  except for the start-up pulse. Whether the keyboard firmware reproduces the pulse is for the Bluetooth spec;
+  until then, never drive it, and never enter or exit DUT.
+
 ## Edge cases
 
 - A pin in analog mode reads 0 whatever its level. Read pins as inputs.
@@ -90,4 +159,9 @@ low, reading columns under internal pull-ups, low = closed `(stock)`.
 2. **Unverified:** holding Esc while plugging in reads (0, 0) closed on two samples 20 ms apart and enters the
    updater ([failsafe.md](failsafe.md)).
 3. **Unverified, for a later survey command:** on the US unit, with every free pin under pull-up then pull-down,
-   `PA0` read low/low, `PA1` and `PA3` high/high, `PA2` and `PA4`–`PA10` followed the pull, `PA15` high/high `(US)`.
+   `PA0` read low/low, `PA1` and `PA3` high/high, `PA2` and `PA4`–`PA10` followed the pull, `PA15` high/high `(US)`;
+   rows `PB10`–`PB12`, `PB14`, `PB15` and `PB6`, `PB7` followed the pull; **`PB13` read low/low**; columns
+   `PC0`–`PC13` and `PC5` high/high.
+4. **Hardware, needs the user's OK per build:** with one candidate from [the table above](#what-stock-sets-up-before-the-first-scan)
+   set as stock sets it, from start-up and before the first scan, `AT+GPIO` idle reads GPIOB `idr` bit 13 set.
+   Today (`0.1.0+gc88d2e2`, none of them set) it reads clear `(JIS)`.
