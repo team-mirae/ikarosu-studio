@@ -1,0 +1,14 @@
+diff --git a/crates/hhkb-studio-re-flasher/src/hid.rs b/crates/hhkb-studio-re-flasher/src/hid.rs
+index 1c2cb87..1017dd8 100644
+--- a/crates/hhkb-studio-re-flasher/src/hid.rs
++++ b/crates/hhkb-studio-re-flasher/src/hid.rs
+@@ -30,7 +30,8 @@ pub struct Found {
+ 
+ impl Found {
+     pub fn is(&self, i: &Interface) -> bool {
+-        self.vid == i.vid && self.pid == i.pid && self.desc_prefix == i.desc_prefix
++        // Match by usage page, not PID: some revisions run the app on 04fe:0015 too.
++        self.vid == i.vid && self.desc_prefix == i.desc_prefix
+     }
+ }
+ 

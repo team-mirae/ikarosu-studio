@@ -1,0 +1,100 @@
+diff --git a/crates/hhkb-studio-re-board/src/i2c.rs b/crates/hhkb-studio-re-board/src/i2c.rs
+index b55a87c..bd50a4f 100644
+--- a/crates/hhkb-studio-re-board/src/i2c.rs
++++ b/crates/hhkb-studio-re-board/src/i2c.rs
+@@ -500,6 +500,75 @@ pub async fn wrrd(
+     }
+ }
+ 
++/// AT+EEREAD=<sda>,<scl>,<addr>,<off>,<n>: 2-byte (big-endian) memory
++/// address + repeated-START read of n bytes (<=32), for 24xx32..24xx512 class
++/// EEPROMs. Writes only the address pointer, never data, so no write cycle.
++pub async fn eeread(
++    con: &mut Console<'_>,
++    sda: Option<&str>,
++    scl: Option<&str>,
++    addr: Option<&str>,
++    off: Option<&str>,
++    n: Option<&str>,
++) -> Reply {
++    let Some(mut bus) = parse_bus(sda, scl) else {
++        return Err("usage: AT+EEREAD=<sda>,<scl>,<addr>,<off>,<n>");
++    };
++    let (Some(addr), Some(off), Some(n)) = (
++        parse_u8_hex(addr),
++        parse_hex(off).and_then(|v| u16::try_from(v).ok()),
++        parse_u8_hex(n).map(usize::from),
++    ) else {
++        return Err("usage: AT+EEREAD=<sda>,<scl>,<addr>,<off>,<n>  (hex; addr<80, off<=ffff, n 1..32)");
++    };
++    if addr >= 0x80 || !(1..=32).contains(&n) {
++        return Err("addr<80, n 1..32");
++    }
++    let t_op = Duration::from_millis(11 + 2 * n as u64 + STRETCH_BUDGET_MS);
++    begin(con, &mut bus, t_op, "both lines must idle high").await?;
++    let mut buf = [0u8; 32];
++    let outcome = with_timeout(t_op, read_mem16_into(&bus, addr, off, &mut buf[..n])).await;
++    if outcome.is_err() {
++        bus.finish().await;
++    }
++    bus.done();
++    match outcome {
++        Ok(true) => {
++            let mut s: heapless::String<128> = heapless::String::new();
++            let _ = write!(s, "+EE: addr=0x{:02x} off=0x{:04x} data=", addr, off);
++            for &b in &buf[..n] {
++                let _ = write!(s, "{:02x}", b);
++            }
++            con.line(&s).await;
++            Ok(())
++        }
++        Ok(false) => Err("no ack"),
++        Err(_) => Err("bus timeout"),
++    }
++}
++
++async fn read_mem16_into(bus: &Bus, addr: u8, off: u16, out_buf: &mut [u8]) -> bool {
++    bus.start().await;
++    for b in [addr << 1, (off >> 8) as u8, off as u8] {
++        if !bus.write_byte(b).await {
++            bus.stop().await;
++            return false;
++        }
++    }
++    bus.start().await;
++    if !bus.write_byte(addr << 1 | 1).await {
++        bus.stop().await;
++        return false;
++    }
++    let last = out_buf.len();
++    for (i, slot) in out_buf.iter_mut().enumerate() {
++        *slot = bus.read_byte(i + 1 < last).await;
++        yield_now().await;
++    }
++    bus.stop().await;
++    true
++}
++
+ /// AT+REGWATCH=<sda>,<scl>,<addr>,<reg>,<n>[,<ms>]: poll `WRRD` every `ms`
+ /// (decimal, default 10) and emit `+DATA` only when the payload changes.
+ /// Keeps polling across sleep NACKs/timeouts until RX byte or lease expiry.
+diff --git a/crates/hhkb-studio-re-board/src/shell.rs b/crates/hhkb-studio-re-board/src/shell.rs
+index 1be88c7..4ffc02d 100644
+--- a/crates/hhkb-studio-re-board/src/shell.rs
++++ b/crates/hhkb-studio-re-board/src/shell.rs
+@@ -50,6 +50,7 @@ const HELP_TAIL: &[&str] = &[
+     "+HELP: AT+SCAN=<sda>,<scl>           I2C address probe 0x08..0x77 (needs a lease)",
+     "+HELP: AT+READ=<sda>,<scl>,<addr>,<n>   read n bytes (<=32) from the device pointer",
+     "+HELP: AT+WRRD=<sda>,<scl>,<addr>,<reg>,<n>   select 1B reg + repeated-START read",
++    "+HELP: AT+EEREAD=<sda>,<scl>,<addr>,<off>,<n>   2B EEPROM offset + read n bytes (<=32)",
+     "+HELP: AT+I2CWATCH=<sda>,<scl>,<addr>,<n>[,<ms>]   stream +DATA on change until RX/lease",
+     "+HELP: AT+REGWATCH=<sda>,<scl>,<addr>,<reg>,<n>[,<ms>]   stream +DATA from reg on change",
+     "+HELP: AT+BOOT                       reset into PFU's bootloader (to flash another image)",
+@@ -129,6 +130,7 @@ pub async fn run<E: Extra>(con: &mut Console<'_>, cause: ResetCause, extra: &mut
+                 "SCAN" => i2c::scan(con, a(0), a(1)).await,
+                 "READ" => i2c::read(con, a(0), a(1), a(2), a(3)).await,
+                 "WRRD" => i2c::wrrd(con, a(0), a(1), a(2), a(3), a(4)).await,
++                "EEREAD" => i2c::eeread(con, a(0), a(1), a(2), a(3), a(4)).await,
+                 "I2CWATCH" => i2c::watch(con, a(0), a(1), a(2), a(3), a(4)).await,
+                 "REGWATCH" => i2c::reg_watch(con, a(0), a(1), a(2), a(3), a(4), a(5)).await,
+                 "BOOT" => {

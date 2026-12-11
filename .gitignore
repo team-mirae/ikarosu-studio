@@ -1,0 +1,7 @@
+build/
+local/
+# PFU firmware containers and any dumps (pairing keys, serials)
+*.bin
+*.hfb
+dumps/
+.DS_Store
