@@ -86,7 +86,7 @@ static void vectors(void)
     CHECK(o[4] == 0x00 && o[5] == 0x29 && o[6] == 0x00 && o[7] == 0x1e);
     /* layer 1 row 0 starts at entry 120 = byte 240 */
     req("12 00 f0 04", o);
-    CHECK(o[4] == 0x00 && o[5] == 0xa5);
+    CHECK(o[4] == 0x00 && o[5] == 0x66); /* Fn+Esc: keyboard Power, as ikarosu */
     /* switch matrix refused */
     req("02 03", o);
     CHECK(o[0] == 0xFF && o[1] == 0x00);

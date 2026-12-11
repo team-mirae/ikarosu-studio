@@ -229,10 +229,17 @@ static void reports(void)
     ik_keys_event(&k, P, 2, 4, true);
     CHECK_EQ_U(k.consumer, 0x00B8);
     ik_keys_event(&k, P, 2, 4, false);
+    /* Fn+Esc: keyboard Power (usage 0x66), as ikarosu; Fn+P: consumer Play/Pause (0xCD) */
     ik_keys_event(&k, P, 0, 0, true);
-    CHECK_EQ_U(k.system, 1);
+    ik_keys_nkro_report(&k, r);
+    CHECK(bit(r, 0x66) && k.system == 0);
     ik_keys_event(&k, P, 0, 0, false);
-    CHECK_EQ_U(k.system, 0);
+    ik_keys_nkro_report(&k, r);
+    CHECK(!bit(r, 0x66));
+    ik_keys_event(&k, P, 1, 10, true);
+    CHECK_EQ_U(k.consumer, 0x00CD);
+    ik_keys_event(&k, P, 1, 10, false);
+    CHECK_EQ_U(k.consumer, 0);
     /* Fn+Tab Caps Lock, Fn+Ctrl does not type Ctrl (it is MO(3)) */
     ik_keys_event(&k, P, 1, 0, true);
     ik_keys_event(&k, P, 2, 0, true);

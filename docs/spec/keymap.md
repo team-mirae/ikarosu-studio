@@ -79,12 +79,14 @@ r6  0000 0000 0000 0000 0000 0000 0000 0000 0000 0000 0000 0050 004f 0000 0000
 r7  0000 0000 0000 00db 00dc 0000 0000 0000 0000 0000 0000 00d9 00da 0000 0000
 ```
 
-Layer 1 (Fn): F-keys, BS ↔ Delete swapped, navigation on the right, volume and eject on A–F, system power at Esc,
+Layer 1 (Fn): F-keys, BS ↔ Delete swapped, navigation on the right, volume and eject on A–F, play/pause at P
+(`0x00AE`) and keyboard power at Esc (`0x0066`) as in ikarosu's Fn layer `(decided 2026-12-11, user: ikarosu's
+conventions, not HHKB's)`,
 Ctrl = `MO(3)` (so Ctrl+arrow-style combinations under Fn are not available, as in ikarosu):
 
 ```
-r0  00a5 003a 003b 003c 003d 003e 003f 0040 0041 0042 0043 0044 0045 002a 004c
-r1  0039 0001 0001 0001 0001 0001 0001 0001 0046 0047 0048 0052 0001 0001 0049
+r0  0066 003a 003b 003c 003d 003e 003f 0040 0041 0042 0043 0044 0045 002a 004c
+r1  0039 0001 0001 0001 0001 0001 0001 0001 0046 0047 00ae 0052 0001 0001 0049
 r2  5223 00aa 00a9 00a8 00b0 0001 0055 0054 004a 004b 0050 004f 0001 0001 0058
 r3  0001 0001 0001 0001 0001 0001 0057 0056 004d 004e 0051 0001 00e5 0001 0001
 r4  0001 0035 00e2 00e3 0091 0001 0090 0088 0001 00e6 0000 004c 00e7 00e4 0001
@@ -157,6 +159,8 @@ numbering, translation or factory-keymap question.
   user's OK (CAUTION.md). Both given 2026-12-11; saving is on from that build.
 - A save takes about 1.2 s (62 chunks at the bus's 50 kHz, each with its write cycle and read-back); key reports
   wait during it. Saves only follow Vial edits, so this is not during typing.
+- **Fn layer changed 2026-12-11** (P `0048` → `00AE`, Esc `00A5` → `0066`): on load, a stored profile whose layer-1
+  P or Esc still holds the old built-in value gets the new one (only where it still holds it).
 - **Stick tap position (7,7), added 2026-12-11:** it was not in the Vial definition before, so no stored profile can
   hold a user's choice there. On load, a stored profile whose (7,7) still holds the old built-in values (`0000`
   on layers 0 and 1, `0001` on layers 2 and 3) gets the new built-in values there; the slot itself is rewritten only

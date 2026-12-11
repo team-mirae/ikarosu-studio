@@ -254,17 +254,29 @@ static ik_pointer_cfg pointer_cfg(void)
  * Fn2. */
 static void on_tap(bool down) { ik_keys_event(&keys, profiles, 7, 7, down); }
 
-/* keymap.md "Storage": a stored profile from before (7,7) existed still holds the old built-in values there. */
-static void tap_position_upgrade(void)
+/* keymap.md "Storage": stored profiles from before a built-in default changed still hold the old built-in value;
+ * only those entries take the new one. */
+static void stored_defaults_upgrade(void)
 {
-    static const uint16_t old[KM_LAYERS] = {0x0000, 0x0000, 0x0001, 0x0001};
+    static const uint16_t tap_old[KM_LAYERS] = {0x0000, 0x0000, 0x0001, 0x0001}; /* before (7,7) existed */
+    static const struct {
+        uint8_t layer, row, col;
+        uint16_t old;
+    } fn_changes[] = {{1, 1, 10, 0x0048}, {1, 0, 0, 0x00a5}}; /* Fn+P Pause, Fn+Esc system power */
     for (unsigned p = 0; p < KB_PROFILES; p++) {
+        if (!store.valid[p])
+            continue;
         bool untouched = true;
         for (unsigned l = 0; l < KM_LAYERS; l++)
-            untouched = untouched && profiles[p][l][7][7] == old[l];
-        if (store.valid[p] && untouched)
+            untouched = untouched && profiles[p][l][7][7] == tap_old[l];
+        if (untouched)
             for (unsigned l = 0; l < KM_LAYERS; l++)
                 profiles[p][l][7][7] = defaults[p][l][7][7];
+        for (unsigned i = 0; i < sizeof fn_changes / sizeof fn_changes[0]; i++) {
+            uint16_t *e = &profiles[p][fn_changes[i].layer][fn_changes[i].row][fn_changes[i].col];
+            if (*e == fn_changes[i].old)
+                *e = defaults[p][fn_changes[i].layer][fn_changes[i].row][fn_changes[i].col];
+        }
     }
 }
 
@@ -648,7 +660,7 @@ void keyboard_task(void)
     if (!loaded && !ik_i2c_in_use()) {
         loaded = true;
         ik_store_load(&store, profiles); /* stored profiles over the built-in ones */
-        tap_position_upgrade();
+        stored_defaults_upgrade();
         settings_load();
     }
     process_matrix();
