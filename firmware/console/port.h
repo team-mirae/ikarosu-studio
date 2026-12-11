@@ -49,6 +49,19 @@ typedef struct {
 } port_gpio_t;
 void port_gpio(port_gpio_t *g);
 
+/* Profile storage state for AT+STORE (keyboard firmware only). */
+typedef struct {
+    int writes, stopped, load_error;
+    const char *stop_reason, *last;
+    unsigned saves, failures;
+    uint8_t valid[4], slot[4], pending;
+    uint32_t gen[4];
+} port_store_t;
+void port_store(port_store_t *s);
+
+/* AT+EEWRITE (keyboard firmware only): returns an ik_ee_status (i2c/eeprom.h). */
+int port_ee_write(uint16_t off, const uint8_t *data, unsigned n);
+
 /* Never return. Called after OK has been written and about 100 ms have passed. */
 void port_enter_updater(void);
 void port_restart(void);

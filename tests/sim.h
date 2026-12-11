@@ -41,7 +41,15 @@ typedef struct {
     uint64_t hold_until_us;
     unsigned nselect;        /* select bytes received in this transaction */
     uint8_t sel[2];
-    unsigned data_writes;    /* data bytes beyond the selects: must stay 0 (no writes ever) */
+    unsigned data_writes;    /* data bytes beyond the selects (must stay 0 except on the EEPROM's writable area) */
+    /* EEPROM write model (WB24C256 datasheet): data bytes go to a 64-byte page buffer, wrapping inside the page;
+     * a STOP right after an acknowledged data byte commits them and starts a write cycle, during which the device
+     * acknowledges nothing; with WP high, data bytes are NACKed and nothing is written. */
+    uint8_t page[64];
+    uint64_t page_mask;
+    uint16_t page_base;
+    uint64_t busy_until_us;
+    unsigned commits;
     uint16_t ptr;            /* EEPROM pointer, pad offset */
     uint16_t last_written;   /* pad: offset of the last register select */
     uint8_t mem[32768];
@@ -49,7 +57,12 @@ typedef struct {
 
 #define SIM_NDEV 6
 extern sim_dev sim_devs[SIM_NDEV];
-void sim_bus_reset(void);   /* the JIS bus: pads 0x08-0x0B, EEPROM 0x54, ID page 0x5C, nothing stretching */
+void sim_bus_reset(void);
+extern int sim_wp_driven_low;   /* PB7 driven low by the firmware */
+extern int sim_wp_idle_high;    /* the board pulls WP high when PB7 is not driven (datasheet: internal pull-down) */
+extern uint32_t sim_twr_us;     /* write cycle, default 3000 */
+extern int sim_ee_corrupt_at;
+extern void (*sim_poll_hook)(void); /* run by i2c_hal_poll (the system code a wait inside a transfer runs) */   /* EEPROM offset whose committed byte is inverted (a bad cell); -1 none */   /* the JIS bus: pads 0x08-0x0B, EEPROM 0x54, ID page 0x5C, nothing stretching */
 sim_dev *sim_dev_at(uint8_t addr);
 
 /* Electrical record */

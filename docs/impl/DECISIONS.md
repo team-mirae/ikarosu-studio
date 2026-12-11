@@ -378,9 +378,21 @@ simulated time.
 
 **D-STORE: A/B slots in the blank area, invalidate-then-write.** See keymap.md "Storage". The target slot's magic is
 cleared before its data is written, so a half-written slot can never look valid; the newer slot is never touched by
-a save. Writes are compiled out (`IK_EEPROM_WRITES=0`, and `ee_write` refuses) until the user reviews the dump; the
-EEPROM write driver itself is not written yet. Loading runs once in the first keyboard pass, after USB is up; the
+a save. Writes were compiled out until the user reviewed the dumps; on since the user's OK (2026-12-11). Loading runs once in the first keyboard pass, after USB is up; the
 keyboard task guards against re-entry because I²C waits poll the system.
+
+**D-EEWRITE: one write function holds every guard; the bus refuses nesting.** `i2c/eeprom.c` is the only caller of
+`ik_i2c_write`, and its device address is a constant, so no code path can write `0x5C` (the lock command needs a
+data byte to `0x5C`). Range and block checks sit in that function, not in callers, so storage, the console and any
+later user share them; host tests try every edge and check that a refused call puts no clock edge on the bus. WP is
+held low through the write cycle (the datasheet does not say when WP is sampled; holding it covers both readings).
+Any failure is sticky until restart: a wrong guess about the board (WP wiring, a different part) shows up as one
+failed chunk, never as a loop. Because waits inside a transfer may run system code (`port_poll` → keyboard task),
+`acquire()` refuses a nested transfer (`IK_I2C_BUSY`) without touching the pins, and the keyboard's save waits while
+the console holds a lease. The simulator models the datasheet's write behaviour (page buffer with in-page wrap,
+commit only on a STOP right after an acknowledged byte, NACK during the write cycle, data NACK with WP high).
+Chunks stay 16 bytes although the page is 64: the identification is `(likely)`, and 16 is safe for any page size of
+16 or more.
 
 ## Verification status
 

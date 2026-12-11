@@ -21,7 +21,16 @@ work against our image unchanged (REENGINEER.md, Phase 3).
 - In the keyboard firmware (`1209:494C`) the same console is a second USB function, present only when DIP SW2 was
   ON at start-up ([matrix.md](matrix.md#dip-switches)); the commands that drive pins or the pad bus are then
   limited to what the keyboard firmware allows (later spec). Allowed so far: the read-only EEPROM pair
-  `AT+I2CLEASE` and `AT+EEREAD` (for dumps), `AT+MATRIX`, `AT+GPIO` (read-only) and `AT+CONTROLS`.
+  `AT+I2CLEASE` and `AT+EEREAD` (for dumps), `AT+MATRIX`, `AT+GPIO` (read-only), `AT+CONTROLS`, and the two below.
+- **`AT+EEWRITE=<off>,<hex bytes>`** (keyboard firmware): writes 1–16 bytes (2–32 hex digits) at `off` in the EEPROM
+  at `0x54`, only inside `0x3C00`–`0x5A8F` and one 16-byte block ([eeprom.md](eeprom.md#writing-keyboard-firmware-only)).
+  Needs an I²C lease of at least 2600 ms and the presence chord (kind "EEPROM write"; DIP SW1 ON grants at once).
+  Replies `+EEWRITE: off=0x<4 hex> n=<dec>` and `OK`, or `ERROR: ` with one of `outside the writable area`,
+  `presence required`, `writes stopped`, `bus busy`, `bus error`, `write protected`, `write cycle timeout`,
+  `verify failed`.
+- **`AT+STORE`** (keyboard firmware): `+STORE: writes=<0|1> stopped=<0|1>[ (<reason>)] saves=<dec> failed=<dec>
+  last=<status> load_error=<0|1> stored=<p1>,<p2>,<p3>,<p4> pending=<4 bits>`, where each profile is `-` (built-in)
+  or its slot and generation (`A1`, `B2`, …) and pending shows profiles changed but not yet saved (profile 1 first).
 - The console works whether or not the host asserts DTR. The image does not reset or change behaviour on line-coding
   or control-line changes.
 

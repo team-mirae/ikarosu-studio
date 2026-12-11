@@ -15,7 +15,7 @@
 #define PRESENCE_GRANT_MS 10000u
 #define PRESENCE_CONFLICT_MS 15000u
 
-enum { PR_NONE = 0, PR_TIDE_PAIR = 1, PR_TIDE_UNPAIR_ALL = 2, PR_VIAL = 3, PR_VIAL_CRITICAL = 4 };
+enum { PR_NONE = 0, PR_TIDE_PAIR = 1, PR_TIDE_UNPAIR_ALL = 2, PR_VIAL = 3, PR_VIAL_CRITICAL = 4, PR_EEWRITE = 5 };
 
 typedef struct {
     uint64_t chord_since; /* 0 = chord not held */

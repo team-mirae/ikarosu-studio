@@ -82,12 +82,20 @@ Not in milestone 1. Used for our settings record at `0x3C00` and the profile slo
   16 bytes is safe even if the part were misidentified with a smaller page; a write past a page's end would wrap
   and overwrite that page's start.
 - Write protect on `PB7`: low = writable (stock drives it low around writes; the datasheet's WP is active high).
-  Drive it low only for the write, high otherwise. Whether `PB7` reaches WP directly is `(open)`; a chunk whose data
+  Drive it low (push-pull) from before the write until its write cycle has ended; otherwise an input with no pull
+  (from start-up on), so `AT+GPIO` shows the level the board gives it `(decided 2026-12-11)`. Whether `PB7` reaches WP directly is `(open)`; a chunk whose data
   bytes are NACKed means WP is high, and the save stops.
 - After each chunk, poll `0x54` with address-only transfers until it acknowledges (write cycle), at most 10 ms;
   then read the chunk back and compare. A mismatch or timeout stops all further writes until the next start and is
   reported on the console.
-- Writes go through the same bus rules and lease as reads ([i2c.md](i2c.md)).
+- Writes go through the same bus rules and lease as reads ([i2c.md](i2c.md)). The keyboard firmware saves only
+  while the console holds no lease.
+- **Guards in the write function itself** `(decided 2026-12-11)`: device `0x54` is a constant (no write can address
+  `0x5C`); offsets `0x3C00`–`0x5A8F` only; 1–16 bytes inside one 16-byte block. Anything else is refused before the
+  bus is touched. A data byte not acknowledged (write protect high), a write cycle longer than 10 ms, a bus error or
+  a read-back mismatch stops all writes until the next start.
+- **First write on the JIS unit** `(user's OK 2026-12-11)`, after two identical full dumps (kept outside the
+  repository).
 
 ## Layout (stock JIS B2.09 data, one unit)
 

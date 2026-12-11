@@ -150,7 +150,9 @@ numbering, translation or factory-keymap question.
   (`IKS1`), pad flags (bit 0 Side Left … bit 3 Side Right), stick level, acceleration flag, 8 zero bytes, then an
   8-bit sum of the first 15 bytes. Missing or bad record → defaults, no write until a setting changes.
 - **Before the first write ever:** two fresh full EEPROM dumps that match, kept outside the repository, and the
-  user's OK (CAUTION.md). Until then the firmware loads but does not save; Vial's changes stay in RAM until power-off.
+  user's OK (CAUTION.md). Both given 2026-12-11; saving is on from that build.
+- A save takes about 1.2 s (62 chunks at the bus's 50 kHz, each with its write cycle and read-back); key reports
+  wait during it. Saves only follow Vial edits, so this is not during typing.
 - **Import from stock** (above) reads a stock block and replaces one profile; that profile is then saved here.
 
 ## Test vectors

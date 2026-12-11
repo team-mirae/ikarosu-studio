@@ -126,6 +126,25 @@ unsigned long sim_scl_edges;
 uint64_t sim_min_low_us, sim_min_high_us;
 int sim_reads_in_analog;
 static int bus_sda = 1, bus_scl = 1;
+int sim_wp_driven_low, sim_wp_idle_high;
+uint32_t sim_twr_us = 3000;
+int sim_ee_corrupt_at = -1;
+
+static int wp_high(void) { return !sim_wp_driven_low && sim_wp_idle_high; }
+
+static void ee_commit(sim_dev *d)
+{
+    if (!d->page_mask)
+        return;
+    for (unsigned i = 0; i < 64; i++)
+        if (d->page_mask >> i & 1u) {
+            unsigned a = (d->page_base + i) & 0x7FFFu;
+            d->mem[a] = (int)a == sim_ee_corrupt_at ? (uint8_t)~d->page[i] : d->page[i];
+        }
+    d->page_mask = 0;
+    d->commits++;
+    d->busy_until_us = sim_us + sim_twr_us;
+}
 static uint64_t last_scl_edge_us;
 
 enum { S_IDLE, S_ADDR, S_ADDR_ACK, S_WRITE, S_WRITE_ACK, S_READ, S_READ_ACK, S_IGNORE };
@@ -168,6 +187,9 @@ void sim_bus_reset(void)
     }
     sim_master_sda = sim_master_scl = 1;
     bus_sda = bus_scl = 1;
+    sim_wp_driven_low = sim_wp_idle_high = 0;
+    sim_twr_us = 3000;
+    sim_ee_corrupt_at = -1;
     sim_pin_mode = 0;
     sim_external_pullups = 1;
 }
@@ -207,6 +229,15 @@ static int dev_write_byte(sim_dev *d, uint8_t v)
         }
         return 1;
     }
+    if (d->kind == DEV_EEPROM) {
+        if (wp_high())
+            return 0; /* datasheet: data bytes not acknowledged, location not modified */
+        unsigned i = d->ptr & 63u;
+        d->page_base = (uint16_t)(d->ptr & ~63u);
+        d->page[i] = v;
+        d->page_mask |= 1ull << i;
+        d->ptr = (uint16_t)(d->page_base | ((i + 1u) & 63u)); /* wraps inside the page */
+    }
     d->data_writes++;
     return 1;
 }
@@ -216,7 +247,7 @@ static void dev_scl_fall(sim_dev *d)
     switch (d->state) {
     case S_ADDR:
         if (d->bit == 8) {
-            if ((d->shift >> 1) == d->addr && d->present) {
+            if ((d->shift >> 1) == d->addr && d->present && !(d->kind == DEV_EEPROM && sim_us < d->busy_until_us)) {
                 d->rw = d->shift & 1;
                 d->sda_low = 1;
                 d->state = S_ADDR_ACK;
@@ -350,11 +381,17 @@ static void settle(void)
                 for (int i = 0; i < SIM_NDEV; i++) {
                     sim_dev *d = &sim_devs[i];
                     if (!sda) { /* START or repeated START */
+                        d->page_mask = 0; /* an unfinished write is abandoned */
                         d->state = S_ADDR;
                         d->bit = 0;
                         d->shift = 0;
                         d->sda_low = 0;
                     } else { /* STOP */
+                        /* STOP on the clock right after an acknowledged byte (datasheet: "during the 10th clock
+                         * cycle"); that clock's rising edge was counted as bit 1 of a next byte */
+                        if (d->kind == DEV_EEPROM && d->state == S_WRITE && d->bit == 1)
+                            ee_commit(d);
+                        d->page_mask = 0;
                         d->state = S_IDLE;
                         d->sda_low = 0;
                     }
@@ -432,8 +469,12 @@ void i2c_hal_delay_us(uint32_t us)
 
 uint64_t i2c_hal_now_ms(void) { return sim_us / 1000u; }
 
+void (*sim_poll_hook)(void);
+
 void i2c_hal_poll(void)
 {
     sim_us += 50; /* a poll pass takes a little time */
     settle();
+    if (sim_poll_hook)
+        sim_poll_hook();
 }

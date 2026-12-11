@@ -18,6 +18,15 @@
 #ifndef IK_CONSOLE_MATRIX
 #define IK_CONSOLE_MATRIX 0 /* AT+MATRIX, in images that scan the matrix */
 #endif
+#ifndef IK_CONSOLE_EEWRITE
+#define IK_CONSOLE_EEWRITE 0 /* AT+EEWRITE and AT+STORE: keyboard firmware with profile storage */
+#endif
+#if IK_CONSOLE_EEWRITE
+#include "../i2c/eeprom.h"
+#if !IK_CONSOLE_EEREAD
+#error "AT+EEWRITE needs the I2C lease (IK_CONSOLE_EEREAD)"
+#endif
+#endif
 
 #define OUT_TIMEOUT_MS 250u
 #define DUMP_TIMEOUT_MS 2000u
@@ -30,6 +39,7 @@
 #define TOP_READ(n) (1205u + 2u * (n))
 #define TOP_WRRD(n) (1209u + 2u * (n))
 #define TOP_EEREAD(n) (1211u + 2u * (n))
+#define TOP_EEWRITE 2600u /* write, ACK polling (10 ms), read back */
 
 /* ------------------------------------------------------------------------------------------------ output */
 
@@ -297,6 +307,12 @@ static int bus_status(ik_i2c_status st)
     case IK_I2C_NOT_IDLE:
         error("both lines must idle high");
         break;
+    case IK_I2C_BUSY:
+        error("bus busy");
+        break;
+    case IK_I2C_DATA_NACK:
+        error("no ack");
+        break;
     }
     return -1;
 }
@@ -507,6 +523,90 @@ static void cmd_controls(const cmd_t *c, unsigned argc, char **argv)
 }
 #endif
 
+#if IK_CONSOLE_EEWRITE
+/* AT+EEWRITE=<off>,<hex bytes>: 1-16 bytes into our EEPROM area only (eeprom.md "Writing"); the guards are in
+ * eeprom.c, the presence gate in the port. */
+static void cmd_eewrite(const cmd_t *c, unsigned argc, char **argv)
+{
+    (void)argc;
+    uint32_t off;
+    uint8_t data[IK_EE_CHUNK];
+    unsigned n = 0;
+    const char *h = argv[1];
+    if (parse_hex(argv[0], &off) || off > 0xFFFFu) {
+        usage(c);
+        return;
+    }
+    for (; h[0] && h[1] && n < IK_EE_CHUNK; h += 2) {
+        int hi = hexval(h[0]), lo = hexval(h[1]);
+        if (hi < 0 || lo < 0)
+            break;
+        data[n++] = (uint8_t)(hi << 4 | lo);
+    }
+    if (n == 0 || *h) {
+        usage(c);
+        return;
+    }
+    if (bus_lease(TOP_EEWRITE))
+        return;
+    ik_ee_status st = (ik_ee_status)port_ee_write((uint16_t)off, data, n);
+    if (st != IK_EE_OK) {
+        error(ik_ee_status_text(st));
+        return;
+    }
+    ik_line l;
+    lb_reset(&l);
+    lb_str(&l, "+EEWRITE: off=0x");
+    lb_hex(&l, off, 4);
+    lb_str(&l, " n=");
+    lb_dec(&l, n);
+    put(&l, OUT_TIMEOUT_MS);
+    ok();
+}
+
+static void cmd_store(const cmd_t *c, unsigned argc, char **argv)
+{
+    (void)c, (void)argc, (void)argv;
+    port_store_t s;
+    port_store(&s);
+    ik_line l;
+    lb_reset(&l);
+    lb_str(&l, "+STORE: writes=");
+    lb_dec(&l, (uint32_t)s.writes);
+    lb_str(&l, " stopped=");
+    lb_dec(&l, (uint32_t)s.stopped);
+    if (s.stopped) {
+        lb_str(&l, " (");
+        lb_str(&l, s.stop_reason);
+        lb_char(&l, ')');
+    }
+    lb_str(&l, " saves=");
+    lb_dec(&l, s.saves);
+    lb_str(&l, " failed=");
+    lb_dec(&l, s.failures);
+    lb_str(&l, " last=");
+    lb_str(&l, s.last);
+    lb_str(&l, " load_error=");
+    lb_dec(&l, (uint32_t)s.load_error);
+    lb_str(&l, " stored=");
+    for (unsigned p = 0; p < 4; p++) {
+        if (p)
+            lb_char(&l, ',');
+        if (s.valid[p]) {
+            lb_char(&l, s.slot[p] ? 'B' : 'A');
+            lb_dec(&l, s.gen[p]);
+        } else {
+            lb_char(&l, '-');
+        }
+    }
+    lb_str(&l, " pending=");
+    for (unsigned p = 0; p < 4; p++)
+        lb_char(&l, (s.pending >> p) & 1u ? '1' : '0');
+    put(&l, OUT_TIMEOUT_MS);
+    ok();
+}
+#endif
+
 /* ------------------------------------------------------------------------------------------ leaving/tests */
 
 static void cmd_boot(const cmd_t *c, unsigned argc, char **argv)
@@ -563,6 +663,10 @@ static const cmd_t commands[] = {
 #endif
 #if IK_CONSOLE_BUS || IK_CONSOLE_EEREAD
     {"EEREAD", "AT+EEREAD=PB9,PB8,<addr>,<off>,<n>", "2-byte memory address, read n bytes", cmd_eeread, 5, 5},
+#endif
+#if IK_CONSOLE_EEWRITE
+    {"EEWRITE", "AT+EEWRITE=<off>,<hex bytes>", "write 1-16 bytes in 0x3C00-0x5A8F (presence)", cmd_eewrite, 2, 2},
+    {"STORE", "AT+STORE", "profile storage state", cmd_store, 0, 0},
 #endif
     {"BOOT", "AT+BOOT", "enter PFU's updater", cmd_boot, 0, 0},
     {"RESET", "AT+RESET", "restart this image", cmd_reset, 0, 0},

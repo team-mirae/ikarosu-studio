@@ -22,6 +22,8 @@
 #include "presence.h"
 #include "storage.h"
 #include "../vial/vial.h"
+#include "../console/console.h"
+#include "../i2c/eeprom.h"
 #include "../i2c/i2c.h"
 #include "tusb.h"
 
@@ -209,22 +211,22 @@ static bool loaded;
 static uint64_t changed_at;
 
 #ifndef IK_EEPROM_WRITES
-#define IK_EEPROM_WRITES 0 /* off until the user reviews the dump and OKs the first save (CAUTION.md) */
+#define IK_EEPROM_WRITES 1 /* user's OK 2026-12-11, after two matching dumps (CAUTION.md) */
 #endif
 #define SAVE_DELAY_MS 500u
-#define EEPROM_ADDR 0x54u
+#define WP_PIN 7u /* PB7, EEPROM write protect (eeprom.md "Writing") */
 
-/* EEPROM access for storage.c: 2-byte memory address, repeated START, read (eeprom.md). */
-int ee_read(uint16_t addr, uint8_t *buf, unsigned n)
-{
-    const uint8_t sel[2] = {(uint8_t)(addr >> 8), (uint8_t)addr};
-    return ik_i2c_select_read(EEPROM_ADDR, sel, 2, buf, n, 1211u + 2u * n) == IK_I2C_OK ? 0 : -1;
-}
+static struct {
+    uint16_t saves, failures;
+    ik_ee_status last; /* of the last save's first failing chunk, or ok */
+} save_stats;
 
-int ee_write(uint16_t addr, const uint8_t *buf, unsigned n)
+/* eeprom.c hook: PB7 driven low (push-pull) for a write; otherwise an input with no pull, so AT+GPIO shows the
+ * level the board gives it. */
+void ik_ee_wp_low(int low)
 {
-    (void)addr, (void)buf, (void)n;
-    return -1; /* the write driver comes with the user's OK for EEPROM writes */
+    const ik_pin p = {PERIPH_GPIOB, WP_PIN, low ? GPIO_MODE_OUTPUT : GPIO_MODE_INPUT, 0, 0, GPIO_PULL_NONE, 0, 0};
+    pin_config(&p);
 }
 static ik_keys keys;
 static uint16_t processed[DB_ROWS];
@@ -342,6 +344,7 @@ bool tide_port_refused(void) { return keys.ansi; }
 
 static void board_startup(void)
 {
+    ik_ee_wp_low(0);
 #if IK_STOCK_PA13
     const ik_pin pa13 = {PERIPH_GPIOA, 13, GPIO_MODE_OUTPUT, 0, 0, GPIO_PULL_NONE, 0, 0};
     pin_config(&pa13);
@@ -508,12 +511,23 @@ static void save_task(void)
 {
     if (!vial.changed || platform_now_ms() - changed_at < SAVE_DELAY_MS)
         return;
+    /* Not while the console holds the bus, nor from a wait inside a transfer (port_poll runs this task). */
+    if (console_lease_remaining_ms() || ik_i2c_in_use())
+        return;
     for (unsigned p = 0; p < KB_PROFILES; p++) {
         if (!(vial.changed & (1u << p)))
             continue;
         vial.changed &= (uint8_t)~(1u << p);
 #if IK_EEPROM_WRITES
-        (void)ik_store_save(&store, p, &profiles[p]);
+        if (ik_ee_stopped())
+            return;
+        if (ik_store_save(&store, p, &profiles[p]) == 0) {
+            save_stats.saves++;
+            save_stats.last = IK_EE_OK;
+        } else {
+            save_stats.failures++;
+            save_stats.last = ik_ee_stopped() ? ik_ee_stop_reason() : IK_EE_VERIFY;
+        }
 #endif
         return; /* one profile per pass */
     }
@@ -525,7 +539,7 @@ void keyboard_task(void)
     if (busy)
         return;
     busy = true;
-    if (!loaded) {
+    if (!loaded && !ik_i2c_in_use()) {
         loaded = true;
         ik_store_load(&store, profiles); /* stored profiles over the built-in ones */
     }
@@ -558,4 +572,30 @@ void port_controls(port_controls_t *c)
     c->ansi = keys.ansi;
     c->natural_scroll = (keys.natural_scroll >> keys.profile) & 1u;
     c->natural_pointing = (keys.natural_point >> keys.profile) & 1u;
+}
+
+/* AT+STORE (console.md) */
+void port_store(port_store_t *o)
+{
+    o->writes = IK_EEPROM_WRITES;
+    o->stopped = ik_ee_stopped();
+    o->stop_reason = ik_ee_status_text(ik_ee_stop_reason());
+    o->last = ik_ee_status_text(save_stats.last);
+    o->saves = save_stats.saves;
+    o->failures = save_stats.failures;
+    o->load_error = store.load_error;
+    for (unsigned p = 0; p < 4; p++) {
+        o->valid[p] = store.valid[p];
+        o->slot[p] = store.slot[p];
+        o->gen[p] = store.gen[p];
+    }
+    o->pending = vial.changed;
+}
+
+/* AT+EEWRITE (console.md): gated by the presence chord (DIP SW1 ON grants at once). */
+int port_ee_write(uint16_t off, const uint8_t *data, unsigned n)
+{
+    if (!ik_presence_request(&presence, platform_now_ms(), PR_EEWRITE, sw1_on()))
+        return IK_EE_PRESENCE;
+    return (int)ik_ee_write(off, data, n);
 }

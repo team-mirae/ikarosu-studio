@@ -15,6 +15,12 @@ typedef struct {
 
 static void half(void) { i2c_hal_delay_us(IK_I2C_HALF_US); }
 
+/* Set from acquire() to finish(): a wait inside a transfer may run system code (i2c_hal_poll) that must not start
+ * a second transfer on the same pins. */
+static int in_xfer;
+
+int ik_i2c_in_use(void) { return in_xfer; }
+
 /* Release SCL and wait for it to read high, up to the stretch limit. */
 static int scl_up(xfer *x)
 {
@@ -145,6 +151,9 @@ static void recover(xfer *x)
 /* Idle check: pull-downs on, 2 ms, both must read high; then released. */
 static ik_i2c_status acquire(xfer *x, uint32_t t_op_ms)
 {
+    if (in_xfer)
+        return IK_I2C_BUSY; /* pins untouched */
+    in_xfer = 1;
     x->dead = 0;
     x->deadline = i2c_hal_now_ms() + t_op_ms;
     i2c_hal_idle_check_begin();
@@ -152,6 +161,7 @@ static ik_i2c_status acquire(xfer *x, uint32_t t_op_ms)
     int ok = i2c_hal_sda_read() && i2c_hal_scl_read();
     if (!ok) {
         i2c_hal_reset_state();
+        in_xfer = 0;
         return IK_I2C_NOT_IDLE;
     }
     i2c_hal_release_both();
@@ -165,6 +175,7 @@ static ik_i2c_status finish(xfer *x, ik_i2c_status st)
     if (x->dead)
         st = IK_I2C_TIMEOUT;
     i2c_hal_reset_state();
+    in_xfer = 0;
     return st;
 }
 
@@ -247,4 +258,39 @@ ik_i2c_status ik_i2c_select_read(uint8_t addr, const uint8_t *sel, unsigned nsel
     STEP(repeated_start(&x));
     ADDRESS((uint8_t)(addr << 1 | 1u));
     return finish(&x, read_phase(&x, buf, n));
+}
+
+ik_i2c_status ik_i2c_write(uint8_t addr, const uint8_t *sel, unsigned nsel, const uint8_t *data, unsigned n,
+                           uint32_t t_op_ms)
+{
+    xfer x;
+    ik_i2c_status st = acquire(&x, t_op_ms);
+    if (st)
+        return st;
+    start();
+    ADDRESS((uint8_t)(addr << 1));
+    for (unsigned i = 0; i < nsel; i++)
+        ADDRESS(sel[i]);
+    for (unsigned i = 0; i < n; i++) {
+        int a = write_byte(&x, data[i]);
+        STEP(a);
+        if (a == 0) { /* write protect: nothing is written; STOP ends the transfer */
+            STEP(stop(&x));
+            return finish(&x, IK_I2C_DATA_NACK);
+        }
+    }
+    STEP(stop(&x)); /* right after the last ACK: starts the write cycle */
+    return finish(&x, IK_I2C_OK);
+}
+
+ik_i2c_status ik_i2c_probe(uint8_t addr, uint32_t t_op_ms)
+{
+    xfer x;
+    ik_i2c_status st = acquire(&x, t_op_ms);
+    if (st)
+        return st;
+    start();
+    ADDRESS((uint8_t)(addr << 1));
+    STEP(stop(&x));
+    return finish(&x, IK_I2C_OK);
 }
