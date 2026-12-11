@@ -2,6 +2,7 @@
 #include "../firmware/keyboard/debounce.h"
 #include "../firmware/keyboard/keymap.h"
 #include "../firmware/keyboard/keys.h"
+#include "../firmware/keyboard/leds.h"
 #include "check.h"
 
 #include <stdlib.h>
@@ -513,9 +514,25 @@ static void ansi(void)
     CHECK(!bit(r, 0x31) && !bit(r, 0x89));
 }
 
+static void ansi_led(void)
+{
+    /* controls.md vector 10 */
+    CHECK_EQ_U(ik_ansi_led_slot(0), 4);
+    CHECK_EQ_U(ik_ansi_led_slot(124), 4);
+    CHECK_EQ_U(ik_ansi_led_slot(125), 3);
+    CHECK_EQ_U(ik_ansi_led_slot(250), 2);
+    CHECK_EQ_U(ik_ansi_led_slot(375), 1);
+    CHECK_EQ_U(ik_ansi_led_slot(499), 1);
+    CHECK_EQ_U(ik_ansi_led_slot(500), 0);
+    CHECK_EQ_U(ik_ansi_led_slot(999), 0);
+    CHECK_EQ_U(ik_ansi_led_slot(1000), 4);
+    CHECK_EQ_U(ik_ansi_led_slot(123456789ull * 1000u + 300u), 2);
+}
+
 int main(void)
 {
     ik_profiles_default(P);
+    ansi_led();
     debounce_vectors();
     virtual_positions();
     keymap_matches_spec();

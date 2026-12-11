@@ -35,7 +35,7 @@ SRC := main.c \
        console/console.c console/fmt.c \
        i2c/i2c.c i2c/i2c_hal_stm32.c \
        $(if $(filter 1,$(KBD)),keyboard/kbd_usb.c keyboard/matrix_stm32.c keyboard/keys.c keyboard/keymap.c \
-         keyboard/debounce.c tide/tide.c tide/crypto.c $(TUSB)/class/hid/hid_device.c,usb/usb_descriptors.c) \
+         keyboard/debounce.c keyboard/leds_pattern.c keyboard/leds_stm32.c tide/tide.c tide/crypto.c $(TUSB)/class/hid/hid_device.c,usb/usb_descriptors.c) \
        ../common/crc32.c \
        $(TUSB)/tusb.c $(TUSB)/common/tusb_fifo.c \
        $(TUSB)/device/usbd.c \

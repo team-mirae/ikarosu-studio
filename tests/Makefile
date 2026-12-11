@@ -27,7 +27,7 @@ $(B)/test_console: test_console.c sim.c $(FW)/console/console.c $(FW)/console/fm
 $(B)/test_failsafe: test_failsafe.c $(FW)/platform/failsafe_logic.c $(HDRS) | $(B)
 	$(CC) $(CFLAGS) -o $@ $(filter %.c,$^)
 
-$(B)/test_keyboard: test_keyboard.c $(FW)/keyboard/debounce.c $(FW)/keyboard/keymap.c $(FW)/keyboard/keys.c $(HDRS) | $(B)
+$(B)/test_keyboard: test_keyboard.c $(FW)/keyboard/debounce.c $(FW)/keyboard/keymap.c $(FW)/keyboard/keys.c $(FW)/keyboard/leds_pattern.c $(HDRS) | $(B)
 	$(CC) $(CFLAGS) -o $@ $(filter %.c,$^)
 
 $(B)/test_console_kbd: test_console_kbd.c sim.c $(FW)/console/console.c $(FW)/console/fmt.c $(FW)/i2c/i2c.c $(C)/crc32.c $(HDRS) | $(B)

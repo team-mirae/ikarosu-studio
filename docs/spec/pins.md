@@ -76,8 +76,10 @@ low, reading columns under internal pull-ups, low = closed `(stock)`.
 ## Edge cases
 
 - A pin in analog mode reads 0 whatever its level. Read pins as inputs.
-- `PA14` as the LED gate makes SWD unusable while it is driven; irrelevant under RDP 1, but our policy is to leave
-  `PA14` alone until the LED spec.
+- `PA14` as the LED gate makes SWD unusable while it is driven; irrelevant under RDP 1. The keyboard firmware drives
+  it push-pull high only while an LED pattern runs (ANSI mode, [controls.md](controls.md)) and returns it to its
+  reset state (SWCLK, pull-down) afterwards; LED select and colour lines stay open-drain `(decided 2026-12-11,
+  user; LED wiring unverified on JIS)`.
 - The pad interrupt lines and `PA1`, `PA3`, `PB*` pull-ups were surveyed on the US unit only; a JIS survey (inputs
   under pull-up then pull-down) would confirm them and needs the user's OK.
 

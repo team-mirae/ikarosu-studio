@@ -17,6 +17,7 @@
 #include "keyboard.h"
 #include "keymap.h"
 #include "keys.h"
+#include "leds.h"
 #include "tusb.h"
 
 void matrix_init(void);
@@ -416,6 +417,7 @@ static void tide_task(void)
 void keyboard_task(void)
 {
     process_matrix();
+    leds_task(platform_now_ms(), keys.ansi);
     bool mounted = tud_mounted();
     if (mounted && !was_mounted)
         owed.kbd = owed.mouse = owed.consumer = owed.system = true;

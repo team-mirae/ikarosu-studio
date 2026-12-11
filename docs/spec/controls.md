@@ -124,7 +124,9 @@ For a host set to the US (ANSI) layout: every key types what its JIS keycap says
   recognised by the keycode they resolve to; such a key then does its normal job (right Shift shifts, 英数 sends
   英数) `(decided 2026-12-11, user)`. Esc, Fn, Ctrl and left Shift do not leave it.
 - **Shift:** either Shift held selects the shifted column.
-- **Bada-tide refuses** while it is on ([tide.md](tide.md)). No LED yet.
+- **Bada-tide refuses** while it is on ([tide.md](tide.md)).
+- **LED** `(decided 2026-12-11, user)`: while it is on, the status LEDs show yellow (red + green) running backwards:
+  LED 4, 3, 2, 1 for 125 ms each, then 500 ms dark, repeating every second. All LEDs dark when it ends.
 
 Translation by the keycode the press resolves to (so it follows remaps); Shift-dependent keys are decided at press:
 
@@ -179,3 +181,5 @@ Each acts exactly like the key.
 8. Fn2 + right Shift turns ANSI mode on; again turns it off; Fn2 + 3 turns it off and selects profile 3.
 9. With ANSI mode on: right Shift alone turns it off and sends right Shift; 英数 turns it off and sends 英数; left
    Shift and Esc leave it on.
+10. ANSI LED: at 0, 125, 250, 375 ms into each second LED 4, 3, 2, 1 is lit; from 500 ms to the end of the second,
+    none.
