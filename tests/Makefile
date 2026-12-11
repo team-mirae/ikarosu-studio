@@ -8,7 +8,7 @@ FW      := ../firmware
 
 HDRS  := $(wildcard *.h $(H)/*.h $(C)/*.h $(FW)/*/*.h)
 
-TESTS := test_image test_firmup test_console test_failsafe test_keyboard test_console_kbd test_crypto tide
+TESTS := test_image test_firmup test_console test_failsafe test_keyboard test_console_kbd test_crypto test_vial tide
 
 all: $(addprefix run-,$(TESTS))
 
@@ -31,7 +31,7 @@ $(B)/test_keyboard: test_keyboard.c $(FW)/keyboard/debounce.c $(FW)/keyboard/key
 	$(CC) $(CFLAGS) -o $@ $(filter %.c,$^)
 
 $(B)/test_console_kbd: test_console_kbd.c sim.c $(FW)/console/console.c $(FW)/console/fmt.c $(FW)/i2c/i2c.c $(C)/crc32.c $(HDRS) | $(B)
-	$(CC) $(CFLAGS) -DIK_CONSOLE_BUS=0 -DIK_CONSOLE_MATRIX=1 -o $@ $(filter %.c,$^)
+	$(CC) $(CFLAGS) -DIK_CONSOLE_BUS=0 -DIK_CONSOLE_EEREAD=1 -DIK_CONSOLE_MATRIX=1 -o $@ $(filter %.c,$^)
 
 $(B)/test_crypto: test_crypto.c $(FW)/tide/crypto.c $(HDRS) | $(B)
 	$(CC) $(CFLAGS) -o $@ $(filter %.c,$^)
@@ -41,6 +41,12 @@ $(B)/tide_cli: tide_cli.c $(FW)/tide/tide.c $(FW)/tide/crypto.c $(HDRS) | $(B)
 
 run-tide: $(B)/tide_cli tide_harness.py
 	python3 -I tide_harness.py $(B)/tide_cli
+
+$(B)/vial_def.h: ../docs/spec/vial.json ../scripts/gen_vial_def.py | $(B)
+	python3 ../scripts/gen_vial_def.py $< $@ >/dev/null
+
+$(B)/test_vial: test_vial.c $(FW)/vial/vial.c $(FW)/keyboard/presence.c $(FW)/keyboard/storage.c $(FW)/keyboard/keys.c $(FW)/keyboard/keymap.c $(C)/crc32.c $(HDRS) $(B)/vial_def.h | $(B)
+	$(CC) $(CFLAGS) -I$(B) -o $@ $(filter %.c,$^)
 
 run-%: $(B)/%
 	./$<

@@ -41,8 +41,9 @@ the serial number: it lives outside the repository.
 
 ## Writing (keyboard firmware only)
 
-Not in milestone 1. Used for the keymap in block 1 and our settings record at `0x3C00`
-([keymap.md](keymap.md#storage)); nothing else is ever written, never `0x7F80`–`0x7FFF` and never `0x5C`.
+Not in milestone 1. Used for our settings record at `0x3C00` and the profile slots `0x3C10`–`0x5A8F`
+([keymap.md](keymap.md#storage)); nothing else is ever written: never stock's blocks `0x0000`–`0x3BFF`, never
+`0x7F58`–`0x7FFF` and never `0x5C`.
 
 - Before the first write on a unit: a fresh full dump and the user's OK (CAUTION.md).
 - Write in chunks of at most 16 bytes that do not cross a 16-byte boundary (safe for any page size of 16 or more;
@@ -65,7 +66,7 @@ Decoded from one dump `(JIS)`; meaning of fields is `(likely)` unless marked.
 | `0x0F00`–`0x1DFF` | settings block 2 |
 | `0x1E00`–`0x2CFF` | settings block 3 |
 | `0x2D00`–`0x3BFF` | settings block 4 |
-| `0x3C00`–`0x7F57` | zero |
+| `0x3C00`–`0x7F57` | zero on stock; our firmware uses `0x3C00`–`0x5A8F` (settings record, profile slots, [keymap.md](keymap.md#storage)) |
 | `0x7F58`–`0x7F59` | two non-zero bytes, meaning `(open)` |
 | `0x7F5A`–`0x7F7F` | zero |
 | `0x7F80`–`0x7FC7` | factory identity block: the model string `PD-ID120B`, the firmware version string `B209`, the revision `A4`, other short strings **including the serial number**, a few bytes. Never quote it, log it to a shared place, commit it or put it in a fixture |

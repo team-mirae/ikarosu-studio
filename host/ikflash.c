@@ -188,18 +188,19 @@ int main(int argc, char **argv)
         }
         break;
     case IK_DEV_OUR_KBD:
-        if (f[0].id) { /* Vial interface (firmup.md) */
-            printf("ikarosu-studio keyboard firmware: hold A S D F (Vial unlock) and press Return here... ");
+        if (f[0].console_id) { /* DIP SW2 ON: the diagnostic console, no chord needed */
+            printf("ikarosu-studio keyboard firmware: sending AT+BOOT on its console\n");
+            if (ik_serial_boot(f[0].console_id)) {
+                fprintf(stderr, "ikflash: no OK to AT+BOOT\n");
+                return 1;
+            }
+        } else if (f[0].id) { /* Vial's bootloader jump (0B), behind the presence chord (firmup.md) */
+            printf("ikarosu-studio keyboard firmware: hold A S D F (Vial unlock; not needed with DIP SW1 ON) and "
+                   "press Return here... ");
             fflush(stdout);
             (void)getchar();
             if (ik_hid_send_enter_updater(f[0].id)) {
                 fprintf(stderr, "ikflash: could not send 0B 02\n");
-                return 1;
-            }
-        } else if (f[0].console_id) { /* DIP SW2 ON: the diagnostic console */
-            printf("ikarosu-studio keyboard firmware: sending AT+BOOT on its console\n");
-            if (ik_serial_boot(f[0].console_id)) {
-                fprintf(stderr, "ikflash: no OK to AT+BOOT\n");
                 return 1;
             }
         } else {

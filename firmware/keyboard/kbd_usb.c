@@ -19,6 +19,10 @@
 #include "keymap.h"
 #include "keys.h"
 #include "leds.h"
+#include "presence.h"
+#include "storage.h"
+#include "../vial/vial.h"
+#include "../i2c/i2c.h"
 #include "tusb.h"
 
 void matrix_init(void);
@@ -26,17 +30,19 @@ void matrix_init(void);
 #define IK_USB_VID 0x1209
 #define IK_USB_PID 0x494C
 
-enum { ITF_KBD, ITF_EXTRA, ITF_TIDE, ITF_CDC_COMM, ITF_CDC_DATA };
-enum { HID_KBD, HID_EXTRA, HID_TIDE }; /* TinyUSB HID instances, in interface order */
+enum { ITF_KBD, ITF_EXTRA, ITF_TIDE, ITF_VIAL, ITF_CDC_COMM, ITF_CDC_DATA };
+enum { HID_KBD, HID_EXTRA, HID_TIDE, HID_VIAL }; /* TinyUSB HID instances, in interface order */
 enum { RID_MOUSE = 1, RID_CONSUMER = 2, RID_SYSTEM = 3 };
 
 #define EP_KBD 0x81
 #define EP_EXTRA 0x82
 #define EP_TIDE_OUT 0x03
 #define EP_TIDE_IN 0x83
-#define EP_CDC_NOTIFY 0x84
-#define EP_CDC_OUT 0x05
-#define EP_CDC_IN 0x85
+#define EP_VIAL_OUT 0x04
+#define EP_VIAL_IN 0x84
+#define EP_CDC_NOTIFY 0x85
+#define EP_CDC_OUT 0x06
+#define EP_CDC_IN 0x86
 
 /* ------------------------------------------------------------------------------------------- descriptors */
 
@@ -77,9 +83,24 @@ static const uint8_t desc_extra[] = {
 /* Usage page 0xFF00, usage 1, 64-byte input and output reports, no report ID (tide.md). */
 static const uint8_t desc_tide[] = {TUD_HID_REPORT_DESC_GENERIC_INOUT(TIDE_REPORT)};
 
+/* Vial / VIA raw HID: usage page 0xFF60, usage 0x61, 32-byte input and output reports, no report ID (vial.md). */
+static const uint8_t desc_vial[] = {
+    0x06, 0x60, 0xFF, /* Usage Page (0xFF60) */
+    0x09, 0x61,       /* Usage (0x61) */
+    0xA1, 0x01,       /* Collection (Application) */
+    0x09, 0x62, 0x15, 0x00, 0x26, 0xFF, 0x00, 0x95, VIAL_REPORT, 0x75, 0x08, 0x81, 0x02, /* Input: 32 bytes */
+    0x09, 0x63, 0x15, 0x00, 0x26, 0xFF, 0x00, 0x95, VIAL_REPORT, 0x75, 0x08, 0x91, 0x02, /* Output: 32 bytes */
+    0xC0,
+};
+
 const uint8_t *tud_hid_descriptor_report_cb(uint8_t instance)
 {
-    return instance == HID_KBD ? desc_kbd : instance == HID_EXTRA ? desc_extra : desc_tide;
+    switch (instance) {
+    case HID_KBD: return desc_kbd;
+    case HID_EXTRA: return desc_extra;
+    case HID_TIDE: return desc_tide;
+    default: return desc_vial;
+    }
 }
 
 enum { STR_LANG, STR_MANUFACTURER, STR_PRODUCT, STR_SERIAL };
@@ -107,18 +128,20 @@ const uint8_t *tud_descriptor_device_cb(void) { return (const uint8_t *)&device;
     TUD_HID_DESCRIPTOR(ITF_KBD, 0, HID_ITF_PROTOCOL_KEYBOARD, sizeof(desc_kbd), EP_KBD, 32, 1),                    \
         TUD_HID_DESCRIPTOR(ITF_EXTRA, 0, HID_ITF_PROTOCOL_NONE, sizeof(desc_extra), EP_EXTRA, 16, 1),              \
         TUD_HID_INOUT_DESCRIPTOR(ITF_TIDE, 0, HID_ITF_PROTOCOL_NONE, sizeof(desc_tide), EP_TIDE_OUT, EP_TIDE_IN,   \
-                                 TIDE_REPORT, 1)
+                                 TIDE_REPORT, 1),                                                                \
+        TUD_HID_INOUT_DESCRIPTOR(ITF_VIAL, 0, HID_ITF_PROTOCOL_NONE, sizeof(desc_vial), EP_VIAL_OUT, EP_VIAL_IN,   \
+                                 VIAL_REPORT, 1)
 
-#define LEN_HID_ONLY (TUD_CONFIG_DESC_LEN + 2 * TUD_HID_DESC_LEN + TUD_HID_INOUT_DESC_LEN)
+#define LEN_HID_ONLY (TUD_CONFIG_DESC_LEN + 2 * TUD_HID_DESC_LEN + 2 * TUD_HID_INOUT_DESC_LEN)
 #define LEN_WITH_CDC (LEN_HID_ONLY + TUD_CDC_DESC_LEN)
 
 static const uint8_t config_hid_only[] = {
-    TUD_CONFIG_DESCRIPTOR(1, 3, 0, LEN_HID_ONLY, 0x00, 100),
+    TUD_CONFIG_DESCRIPTOR(1, 4, 0, LEN_HID_ONLY, 0x00, 100),
     HID_PART,
 };
 
 static const uint8_t config_with_cdc[] = {
-    TUD_CONFIG_DESCRIPTOR(1, 5, 0, LEN_WITH_CDC, 0x00, 100),
+    TUD_CONFIG_DESCRIPTOR(1, 6, 0, LEN_WITH_CDC, 0x00, 100),
     HID_PART,
     TUD_CDC_DESCRIPTOR(ITF_CDC_COMM, 0, EP_CDC_NOTIFY, 8, EP_CDC_OUT, EP_CDC_IN, 64),
 };
@@ -154,10 +177,13 @@ const uint16_t *tud_descriptor_string_cb(uint8_t index, uint16_t langid)
             n++;
         }
         break;
-    case STR_SERIAL:
-        platform_uid_hex(serial);
-        for (n = 0; n < 24; n++)
-            string_buf[1 + n] = (uint8_t)serial[n];
+    case STR_SERIAL: /* Vial finds keyboards by this magic serial (vial.md; as ikarosu) */
+        s = "vial:f64c2b3c";
+        while (s[n]) {
+            string_buf[1 + n] = (uint8_t)s[n];
+            n++;
+        }
+        (void)serial;
         break;
     default:
         return NULL;
@@ -168,7 +194,31 @@ const uint16_t *tud_descriptor_string_cb(uint8_t index, uint16_t langid)
 
 /* ------------------------------------------------------------------------------------------------ state */
 
-static ik_keymap profiles[KB_PROFILES]; /* RAM: Vial will edit these */
+static ik_keymap profiles[KB_PROFILES]; /* RAM: Vial edits the active one */
+static ik_keymap defaults[KB_PROFILES]; /* built-in, for Vial's keymap reset */
+static ik_vial vial;
+static ik_store store;
+static bool loaded;
+static uint64_t changed_at;
+
+#ifndef IK_EEPROM_WRITES
+#define IK_EEPROM_WRITES 0 /* off until the user reviews the dump and OKs the first save (CAUTION.md) */
+#endif
+#define SAVE_DELAY_MS 500u
+#define EEPROM_ADDR 0x54u
+
+/* EEPROM access for storage.c: 2-byte memory address, repeated START, read (eeprom.md). */
+int ee_read(uint16_t addr, uint8_t *buf, unsigned n)
+{
+    const uint8_t sel[2] = {(uint8_t)(addr >> 8), (uint8_t)addr};
+    return ik_i2c_select_read(EEPROM_ADDR, sel, 2, buf, n, 1211u + 2u * n) == IK_I2C_OK ? 0 : -1;
+}
+
+int ee_write(uint16_t addr, const uint8_t *buf, unsigned n)
+{
+    (void)addr, (void)buf, (void)n;
+    return -1; /* the write driver comes with the user's OK for EEPROM writes */
+}
 static ik_keys keys;
 static uint16_t processed[DB_ROWS];
 static bool was_mounted;
@@ -185,6 +235,13 @@ static struct {
 } owed; /* resend regardless of change: after (re)configuration or a protocol switch */
 
 static volatile bool protocol_changed;
+
+static struct {
+    bool request; /* a Vial request waits for processing */
+    uint8_t req[VIAL_REPORT];
+    bool reply;
+    uint8_t rep[VIAL_REPORT];
+} vial_io;
 
 static struct {
     bool request; /* a tide request waits for processing */
@@ -206,6 +263,13 @@ void tud_hid_set_report_cb(uint8_t instance, uint8_t report_id, hid_report_type_
                            uint16_t len)
 {
     (void)report_id;
+    if (instance == HID_VIAL && type != HID_REPORT_TYPE_FEATURE) {
+        if (len < VIAL_REPORT)
+            return; /* shorter requests are ignored (ikarosu's Vial spec) */
+        memcpy(vial_io.req, buf, VIAL_REPORT);
+        vial_io.request = true;
+        return;
+    }
     if (instance != HID_TIDE || type == HID_REPORT_TYPE_FEATURE)
         return; /* keyboard LED reports: no indicator yet */
     memset(tide_io.req, 0, sizeof tide_io.req);
@@ -221,18 +285,15 @@ void tud_hid_set_protocol_cb(uint8_t instance, uint8_t protocol)
 
 /* ------------------------------------------------------------------------------------- presence chord */
 
-/* vial.md "Presence chord": A S D F held 2 s with every other key released, or DIP SW1 ON. */
-#define CHORD_MS 2000u
-#define PENDING_MS 15000u
-#define GRANT_MS 10000u
+/* vial.md "Presence chord": A S D F held 2 s with every other key released, or DIP SW1 ON (keyboard/presence.c). */
+static ik_presence presence;
 
-static struct {
-    uint64_t chord_since; /* 0 = chord not held */
-    uint8_t pending, granted;
-    uint64_t pending_until, granted_until, refused_until;
-} presence;
-
-static bool sw1_on(const uint16_t now[DB_ROWS]) { return now[6] & 1u; }
+static bool sw1_on(void)
+{
+    uint16_t now[DB_ROWS];
+    matrix_snapshot(now);
+    return now[6] & 1u;
+}
 
 static void presence_update(const uint16_t now[DB_ROWS])
 {
@@ -241,54 +302,21 @@ static void presence_update(const uint16_t now[DB_ROWS])
         for (unsigned c = 0; c < DB_COLS; c++)
             if (((now[r] >> c) & 1u) && ik_keys_scan_position_is_key(r, c) && !(r == 2 && c >= 1 && c <= 4))
                 chord = false;
-    uint64_t t = platform_now_ms();
-    if (!chord) {
-        presence.chord_since = 0;
-        return;
-    }
-    if (!presence.chord_since)
-        presence.chord_since = t ? t : 1;
-    if (t - presence.chord_since >= CHORD_MS && presence.pending && t < presence.pending_until) {
-        presence.granted = presence.pending;
-        presence.granted_until = t + GRANT_MS;
-        presence.pending = 0;
-    }
+    ik_presence_update(&presence, platform_now_ms(), chord);
 }
 
 /* LED mode from the presence state (vial.md "Presence chord") and ANSI mode. */
 static ik_led_mode presence_led_mode(int ansi)
 {
     uint64_t t = platform_now_ms();
-    int conflict = t < presence.refused_until;
-    int granted = presence.granted && t < presence.granted_until;
-    int pending = presence.pending && t < presence.pending_until;
-    int chord = presence.chord_since != 0;
-    return ik_led_mode_pick(conflict, granted, chord, pending, ansi);
+    return ik_led_mode_pick(ik_presence_conflict(&presence, t), ik_presence_granted(&presence, t),
+                            presence.chord_since != 0, ik_presence_pending(&presence, t), ansi);
 }
 
 bool tide_port_presence(uint8_t request)
 {
-    uint16_t now[DB_ROWS];
-    matrix_snapshot(now);
-    if (sw1_on(now))
-        return true;
-    uint64_t t = platform_now_ms();
-    if (t < presence.refused_until)
-        return false;
-    if (presence.granted == request && t < presence.granted_until) {
-        presence.granted = 0; /* once */
-        return true;
-    }
-    bool other = (presence.pending && presence.pending != request && t < presence.pending_until) ||
-                 (presence.granted && presence.granted != request && t < presence.granted_until);
-    if (other) { /* a second, different request refuses both */
-        presence.pending = presence.granted = 0;
-        presence.refused_until = t + PENDING_MS;
-        return false;
-    }
-    presence.pending = request;
-    presence.pending_until = t + PENDING_MS;
-    return false;
+    uint8_t kind = request == 0x21 ? PR_TIDE_UNPAIR_ALL : PR_TIDE_PAIR; /* tide sub-commands 0x20 / 0x21 */
+    return ik_presence_request(&presence, platform_now_ms(), kind, sw1_on());
 }
 
 uint64_t tide_port_now_ms(void) { return platform_now_ms(); }
@@ -318,6 +346,9 @@ void keyboard_init(void)
 {
     board_startup();
     ik_profiles_default(profiles);
+    ik_profiles_default(defaults);
+    ik_vial_init(&vial);
+    ik_presence_init(&presence);
     ik_keys_init(&keys);
     memset(processed, 0, sizeof processed);
     tide_init();
@@ -444,8 +475,53 @@ static void tide_task(void)
         (void)tud_hid_n_report(HID_TIDE, 0, ev, TIDE_REPORT);
 }
 
+static void vial_task(void)
+{
+    uint64_t now = platform_now_ms();
+    ik_vial_tick(&vial, &presence, now);
+    if (vial_io.request && !vial_io.reply) {
+        vial_io.request = false;
+        uint8_t before = vial.changed;
+        const ik_vial_env env = {now, sw1_on(), profiles, defaults, keys.profile, 1};
+        vial_io.reply = ik_vial_request(&vial, &presence, &env, vial_io.req, vial_io.rep);
+        if (vial.changed != before)
+            changed_at = now;
+        if (vial.bootloader) {
+            platform_delay_us(20000);
+            ik_enter_updater(); /* vial.md: the bootloader jump enters PFU's updater */
+        }
+    }
+    if (vial_io.reply && tud_hid_n_ready(HID_VIAL) && tud_hid_n_report(HID_VIAL, 0, vial_io.rep, VIAL_REPORT))
+        vial_io.reply = false;
+}
+
+/* Saves changed profiles 500 ms after the last change (keymap.md "Storage"). With writes off the change stays in
+ * RAM until power-off. */
+static void save_task(void)
+{
+    if (!vial.changed || platform_now_ms() - changed_at < SAVE_DELAY_MS)
+        return;
+    for (unsigned p = 0; p < KB_PROFILES; p++) {
+        if (!(vial.changed & (1u << p)))
+            continue;
+        vial.changed &= (uint8_t)~(1u << p);
+#if IK_EEPROM_WRITES
+        (void)ik_store_save(&store, p, &profiles[p]);
+#endif
+        return; /* one profile per pass */
+    }
+}
+
 void keyboard_task(void)
 {
+    static bool busy; /* EEPROM reads poll the system from inside; don't re-enter */
+    if (busy)
+        return;
+    busy = true;
+    if (!loaded) {
+        loaded = true;
+        ik_store_load(&store, profiles); /* stored profiles over the built-in ones */
+    }
     process_matrix();
     leds_task(platform_now_ms(), presence_led_mode(keys.ansi));
     bool mounted = tud_mounted();
@@ -456,11 +532,14 @@ void keyboard_task(void)
         protocol_changed = false;
         owed.kbd = true;
     }
-    if (!mounted)
-        return;
-    send_keyboard();
-    send_extra();
-    tide_task();
+    if (mounted) {
+        send_keyboard();
+        send_extra();
+        tide_task();
+        vial_task();
+        save_task();
+    }
+    busy = false;
 }
 
 void port_controls(port_controls_t *c)

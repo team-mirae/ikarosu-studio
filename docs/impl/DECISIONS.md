@@ -353,6 +353,30 @@ the first try (hardware log). The keyboard firmware sets it in `board_startup()`
 matrix starts. What PA13 controls on the board is still `(open)`; the diagnostic image does not drive it (it has no
 matrix scan).
 
+## Vial and profile storage
+
+Read for it: team-mirae/ikarosu `archived-docs/20261202/spec/vial.md` (its Vial command table, unlock gate and
+definition format; no ikarosu source). User decisions: Vial edits the active profile; profiles stored in our own
+EEPROM area; EEPROM writes only after a reviewed dump.
+
+**D-VIAL: ikarosu's command set and gate on our matrix, keycodes stored as they arrive.** Same VIA 9 / Vial 6 commands,
+gate order, critical-code set, idle lock (10 min) and critical window (10 s) as ikarosu; differences: 8 × 15 matrix
+(120 entries per layer), Vial numbering stored without translation (so every code round-trips), writes only at
+positions the definition shows (others read back as stored), no macros, combos or encoders yet (counts 0), keymap
+reset/EEPROM reset restore the built-in profiles, the bootloader jump enters PFU's updater. The definition is
+generated at build time from `docs/spec/vial.json` (`scripts/gen_vial_def.py`), with a 120-bit key mask from its
+labels (decals skipped).
+
+**D-PRESENCE-MODULE: one presence module for tide and Vial.** `keyboard/presence.c` holds the chord state for both;
+a completed chord unlocks Vial at once (ikarosu), other kinds get a 10 s grant used once. Host tests drive it with
+simulated time.
+
+**D-STORE: A/B slots in the blank area, invalidate-then-write.** See keymap.md "Storage". The target slot's magic is
+cleared before its data is written, so a half-written slot can never look valid; the newer slot is never touched by
+a save. Writes are compiled out (`IK_EEPROM_WRITES=0`, and `ee_write` refuses) until the user reviews the dump; the
+EEPROM write driver itself is not written yet. Loading runs once in the first keyboard pass, after USB is up; the
+keyboard task guards against re-entry because I²C waits poll the system.
+
 ## Verification status
 
 | Check | Result |

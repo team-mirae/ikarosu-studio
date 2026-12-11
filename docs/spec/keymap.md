@@ -129,30 +129,29 @@ On request (console `AT+KEYMAPIMPORT=<block 1–4>`, later), read that block's k
 ([eeprom.md](eeprom.md)), translate it with the table above, and replace our keymap with it. Reading only: the
 EEPROM is not changed.
 
-## Storage `(decided 2026-12-11)`
+## Storage `(decided 2026-12-11, user: our own area)`
 
-The keymap lives where stock keeps it: **settings block 1 of the EEPROM, in stock numbering**
-([eeprom.md](eeprom.md)), so stock and our firmware share one keymap.
+The four profiles live in the EEPROM's blank area, **not** in stock's settings blocks: stock's four keymaps
+(`0x0000`–`0x3BFF`) are never written, so going back to stock finds them as they were, and there is no stock
+numbering, translation or factory-keymap question.
 
-- `(open)` **Conflict with "one default":** on a unit that has only ever run stock, block 1 holds stock's own
-  (Windows-arrangement) keymap, so loading it would replace our default on the first start. The storage rule needs
-  a way to tell "the user's keymap" from "stock's factory keymap" before the firmware loads from the EEPROM. Until
-  then the firmware uses the built-in default and does not load.
-- **Load at start-up:** read block 1's keymap (`+0x36`, 4 × 240 bytes), translate stock → ours entry by entry.
-  If block 1's first two bytes are not `e9 fe` (the only validity mark we know, `(likely)`), use the default
-  keymap and do not write.
-- **Save:** translate ours → stock and write only the entries that changed, never the header (`+0x00`–`+0x35`) and
-  never blocks 2–4. Saves happen no sooner than 500 ms after the last Vial change.
-- **Ours → stock:** the inverse of the table above. Our custom codes `0x7E00 + i` are stored as `0x5FC0 + i`,
-  above PFU's highest known code (`0x5FA7`), on the assumption that stock ignores codes it does not define
-  `(unverified)`. A Vial code with no stock form is refused: the write is rejected and the entry keeps its value.
-- **Control settings** ([controls.md](controls.md)) have no stock field. They go in a 16-byte record at EEPROM
-  `0x3C00`, the start of the area after block 4 that reads zero on our unit: `49 4b 53 31` (`IKS1`), pad flags
-  (bit 0 Side Left … bit 3 Side Right), stick level, acceleration flag, 8 zero bytes, then an 8-bit sum of the
-  first 15 bytes. Missing or bad record → defaults, no write until a setting changes.
-- **Before the first write ever:** a fresh EEPROM dump and the user's OK (CAUTION.md). Then a round-trip test: save
-  a change with our firmware, install stock, check the keymap still works and that stock leaves `0x3C00` alone and
-  shows no "keymap reset", reinstall ours. Until that test passes, the firmware loads but does not save.
+- **Layout** ([eeprom.md](eeprom.md)): two slots per profile (A/B), 976 bytes each, from `0x3C10`; slot `s` (profile
+  `s / 2`) at `0x3C10 + 976 s`, the last ending at `0x5A8F`. A slot is a 16-byte header, `49 4b 50 31` (`IKP1`),
+  profile number, format `1`, `00 00`, generation (32-bit little-endian), CRC-32 of the data (zlib's, little-endian),
+  then the data: 4 layers × 8 rows × 15 columns, 16-bit big-endian keycodes in Vial numbering.
+- **Load at start-up:** for each profile, the slot with a good header and CRC and the newer generation (compared
+  modulo 2³²) replaces the built-in profile; with no good slot the built-in profile stays. A blank EEPROM area
+  means every profile is the built-in one.
+- **Save:** 500 ms after the last Vial change to a profile, write its **older** slot: first clear its magic, then the
+  data, then the header with the next generation; read it back and compare. A save cut off at any point leaves
+  the newer slot, the previous copy, in charge. Chunks of at most 16 bytes, never crossing a 16-byte boundary
+  ([eeprom.md](eeprom.md#writing-keyboard-firmware-only)).
+- **Control settings** ([controls.md](controls.md)): a 16-byte record at `0x3C00` (unchanged): `49 4b 53 31`
+  (`IKS1`), pad flags (bit 0 Side Left … bit 3 Side Right), stick level, acceleration flag, 8 zero bytes, then an
+  8-bit sum of the first 15 bytes. Missing or bad record → defaults, no write until a setting changes.
+- **Before the first write ever:** two fresh full EEPROM dumps that match, kept outside the repository, and the
+  user's OK (CAUTION.md). Until then the firmware loads but does not save; Vial's changes stay in RAM until power-off.
+- **Import from stock** (above) reads a stock block and replaces one profile; that profile is then saved here.
 
 ## Test vectors
 

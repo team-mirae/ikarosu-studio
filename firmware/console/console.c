@@ -12,6 +12,9 @@
 #ifndef IK_CONSOLE_BUS
 #define IK_CONSOLE_BUS 1 /* pad-bus commands; off in the keyboard firmware until its spec allows them */
 #endif
+#ifndef IK_CONSOLE_EEREAD
+#define IK_CONSOLE_EEREAD IK_CONSOLE_BUS /* the read-only EEPROM pair (I2CLEASE, EEREAD) on its own */
+#endif
 #ifndef IK_CONSOLE_MATRIX
 #define IK_CONSOLE_MATRIX 0 /* AT+MATRIX, in images that scan the matrix */
 #endif
@@ -220,7 +223,7 @@ static void cmd_dump(const cmd_t *c, unsigned argc, char **argv)
     ok();
 }
 
-#if IK_CONSOLE_BUS
+#if IK_CONSOLE_BUS || IK_CONSOLE_EEREAD
 /* ----------------------------------------------------------------------------------------------- I2C bus */
 
 static uint64_t lease_until; /* port_now_ms() value at which the lease ends; 0 = none */
@@ -317,7 +320,7 @@ static int parse_count(const char *s, unsigned *out)
     return 0;
 }
 
-static void cmd_scan(const cmd_t *c, unsigned argc, char **argv)
+__attribute__((unused)) static void cmd_scan(const cmd_t *c, unsigned argc, char **argv)
 {
     (void)argc;
     if (bus_args(c, argv) || bus_lease(TOP_SCAN))
@@ -340,7 +343,7 @@ static void cmd_scan(const cmd_t *c, unsigned argc, char **argv)
     ok();
 }
 
-static void cmd_read(const cmd_t *c, unsigned argc, char **argv)
+__attribute__((unused)) static void cmd_read(const cmd_t *c, unsigned argc, char **argv)
 {
     (void)argc;
     uint8_t addr, data[32];
@@ -363,7 +366,7 @@ static void cmd_read(const cmd_t *c, unsigned argc, char **argv)
     ok();
 }
 
-static void cmd_wrrd(const cmd_t *c, unsigned argc, char **argv)
+__attribute__((unused)) static void cmd_wrrd(const cmd_t *c, unsigned argc, char **argv)
 {
     (void)argc;
     uint8_t addr, data[32];
@@ -417,7 +420,7 @@ static void cmd_eeread(const cmd_t *c, unsigned argc, char **argv)
     ok();
 }
 
-#endif /* IK_CONSOLE_BUS */
+#endif /* IK_CONSOLE_BUS || IK_CONSOLE_EEREAD */
 
 #if IK_CONSOLE_MATRIX
 /* AT+MATRIX: the debounced matrix once, one hex word per scanned row, bit c = column c closed (matrix.md test
@@ -550,11 +553,15 @@ static const cmd_t commands[] = {
     {"GPIO", "AT+GPIO", "read-only: GPIO A/B/C registers and the last raw matrix scan", cmd_gpio, 0, 0},
     {"CONTROLS", "AT+CONTROLS", "pads, stick, accel, profile, ANSI mode, natural scroll/pointing", cmd_controls, 0, 0},
 #endif
-#if IK_CONSOLE_BUS
+#if IK_CONSOLE_BUS || IK_CONSOLE_EEREAD
     {"I2CLEASE", "AT+I2CLEASE=<ms>", "lease the pad bus for ms (decimal); 0 releases", cmd_lease, 1, 1},
+#endif
+#if IK_CONSOLE_BUS
     {"SCAN", "AT+SCAN=PB9,PB8", "probe I2C addresses 0x08-0x77", cmd_scan, 2, 2},
     {"READ", "AT+READ=PB9,PB8,<addr>,<n>", "read n (1-20 hex) bytes from a device", cmd_read, 4, 4},
     {"WRRD", "AT+WRRD=PB9,PB8,<addr>,<reg>,<n>", "select a register, read n bytes", cmd_wrrd, 5, 5},
+#endif
+#if IK_CONSOLE_BUS || IK_CONSOLE_EEREAD
     {"EEREAD", "AT+EEREAD=PB9,PB8,<addr>,<off>,<n>", "2-byte memory address, read n bytes", cmd_eeread, 5, 5},
 #endif
     {"BOOT", "AT+BOOT", "enter PFU's updater", cmd_boot, 0, 0},
@@ -678,7 +685,7 @@ void console_init(void)
 {
     line_len = 0;
     line_too_long = 0;
-#if IK_CONSOLE_BUS
+#if IK_CONSOLE_BUS || IK_CONSOLE_EEREAD
     lease_until = 0;
 #endif
 }

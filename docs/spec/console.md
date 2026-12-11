@@ -20,7 +20,8 @@ work against our image unchanged (REENGINEER.md, Phase 3).
 - Bus-powered, 100 mA. No remote wake-up.
 - In the keyboard firmware (`1209:494C`) the same console is a second USB function, present only when DIP SW2 was
   ON at start-up ([matrix.md](matrix.md#dip-switches)); the commands that drive pins or the pad bus are then
-  limited to what the keyboard firmware allows (later spec).
+  limited to what the keyboard firmware allows (later spec). Allowed so far: the read-only EEPROM pair
+  `AT+I2CLEASE` and `AT+EEREAD` (for dumps), `AT+MATRIX`, `AT+GPIO` (read-only) and `AT+CONTROLS`.
 - The console works whether or not the host asserts DTR. The image does not reset or change behaviour on line-coding
   or control-line changes.
 

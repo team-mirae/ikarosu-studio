@@ -24,8 +24,10 @@ int main(void)
     expect1("AT+MATRIX\r", "+MATRIX: r0=0001 r1=0000 r2=0000 r3=0000 r4=0401 r5=0000 r6=0003", "OK");
     expect1("AT+MATRIX=1\r", "ERROR: usage: AT+MATRIX", NULL);
     expect1("AT+SCAN=PB9,PB8\r", "ERROR: unknown command", NULL);
-    expect1("AT+EEREAD=PB9,PB8,54,0,1\r", "ERROR: unknown command", NULL);
-    expect1("AT+I2CLEASE=1000\r", "ERROR: unknown command", NULL);
+    /* the read-only EEPROM pair is on in the keyboard firmware (dumps); the rest of the bus stays off */
+    expect1("AT+EEREAD=PB9,PB8,54,0,1\r", "ERROR: no I2C lease", NULL);
+    expect1("AT+I2CLEASE=1000\r", "+LEASE: granted_ms=1000", "OK");
+    expect1("AT+READ=PB9,PB8,54,1\r", "ERROR: unknown command", NULL);
     expect1("AT+CONTROLS\r",
             "+CONTROLS: pads=1011 stick=5 accel=1 profile=2 ansi=0 natural_scroll=1 natural_pointing=1", "OK");
     sim_clear_output();

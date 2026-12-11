@@ -35,11 +35,19 @@ Any change to the layout or the custom keycodes changes the file; the firmware m
     `n mod 15`;
   - get/set keycode and buffer cover all 120 positions per layer; writes to positions that are not in the
     definition are ignored and read back as stored;
-  - keycodes go over the wire in Vial numbering, the firmware's working numbering; the EEPROM copy is in stock
-    numbering and translated on load and save ([keymap.md](keymap.md#storage));
+  - keycodes go over the wire in Vial numbering, the firmware's working numbering, and are stored that way
+    ([keymap.md](keymap.md#storage));
+  - **Vial edits the active profile** (the one selected with Fn2 + 1–4) `(decided 2026-12-11, user)`: four layers,
+    as Vial expects. To edit another profile, select it and reconnect Vial;
+  - the switch-matrix query (`02 03`) is refused (`FF`), as in ikarosu: no key logging over raw HID;
+  - keymap reset (`06`) returns the active profile to its built-in contents; EEPROM reset (`0A`) returns all four;
   - no lighting, no encoders, no QMK settings in the first version; combos, macros and tap dance later.
-- **Definition:** the firmware serves vial.json compressed with LZMA in the xz container, as Vial requires, through
-  Vial's "get size" and "get definition page" commands (32-byte pages, the last padded).
+- **Definition:** the firmware serves vial.json, re-serialised as compact JSON, compressed with LZMA in the "alone"
+  (`.lzma`) format, as ikarosu ships it (Vial and vial.rocks both read it; Python
+  `lzma.compress(data, format=lzma.FORMAT_ALONE)`), through Vial's "get size" and "get definition page" commands
+  (32-byte pages, the last padded with `FF`).
+- **USB serial string:** `vial:f64c2b3c`, the magic by which Vial recognises a Vial keyboard (as ikarosu); the
+  keyboard firmware does not expose the chip UID there.
 - **Keyboard ID:** `c5 ff 30 ed 58 20 a5 4b` (8 random bytes, generated 2026-12-11) `(decided)`. Vial uses it to
   recognise the keyboard; it never changes.
 - **Unlock and writes:** gated by the presence chord below. Every write (keymap, controls, bootloader jump) needs
