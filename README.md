@@ -1,3 +1,5 @@
+<p align="center"><img src="docs/logo/ikarosu-studio-icon.svg" width="150" alt="ikarosu-studio"></p>
+
 # ikarosu-studio
 
 Custom firmware for the **HHKB Studio** (JIS layout, `PD-ID120`), the sibling of
@@ -24,3 +26,8 @@ Read [CAUTION.md](CAUTION.md) before installing anything.
 ## License
 
 [MIT](LICENSE). Third-party notices: [CREDITS.md](CREDITS.md).
+
+## Logo
+
+[docs/logo/](docs/logo/): the ikarosu melting keycap with the Studio's pointing stick set into its top (light, dark
+and adaptive SVGs; PNGs from 16 to 1024 px).
